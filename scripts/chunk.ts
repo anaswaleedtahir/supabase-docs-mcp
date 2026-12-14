@@ -1,0 +1,87 @@
+// Splits one MDX docs page into chunks small enough for gte-small (512 tokens max).
+export interface Chunk {
+  title: string
+  heading: string | null
+  index: number
+  content: string
+}
+
+const MAX_CHARS = 1500 // roughly 350-400 tokens of English prose
+
+export function parseTitle(mdx: string): string | null {
+  const fm = mdx.match(/^---\r?\n([\s\S]*?)\r?\n---/)
+  if (!fm) return null
+  const line = fm[1].match(/^title:\s*['"]?(.+?)['"]?\s*$/m)
+  return line ? line[1] : null
+}
+
+// Drops frontmatter, import/export lines and JSX component tags, but leaves code blocks alone.
+export function cleanMdx(mdx: string): string {
+  const body = mdx.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
+  const parts = body.split(/(```[\s\S]*?```)/g)
+  return parts
+    .map((part) =>
+      part.startsWith('```')
+        ? part
+        : part
+            .replace(/^(import|export)\s.*$/gm, '')
+            .replace(/<\/?[A-Z][A-Za-z0-9.]*(\s[^>]*)?\/?>/g, '')
+            .replace(/[ \t]{2,}/g, ' ') // padded markdown tables waste most of the budget
+            .replace(/\|\s?-{3,}\s?/g, '|---')
+            .replace(/\n{3,}/g, '\n\n')
+    )
+    .join('')
+    .trim()
+}
+
+// Splits into blocks on blank lines, keeping each fenced code block whole.
+function blocks(text: string): string[] {
+  const out: string[] = []
+  for (const part of text.split(/(```[\s\S]*?```)/g)) {
+    if (part.startsWith('```')) out.push(part.trim())
+    else out.push(...part.split(/\n\s*\n/).map((b) => b.trim()))
+  }
+  return out.filter((b) => b.length > 0)
+}
+
+export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
+  const title = parseTitle(mdx) ?? fallbackTitle
+  const chunks: Chunk[] = []
+  let heading: string | null = null
+  let buffer: string[] = []
+
+  const flush = () => {
+    const content = buffer.join('\n\n').trim()
+    if (content.length > 0) chunks.push({ title, heading, index: chunks.length, content })
+    buffer = []
+  }
+
+  for (const block of blocks(cleanMdx(mdx))) {
+    const h = block.match(/^#{2,3}\s+(.+)$/m)
+    if (h && block.startsWith('#')) {
+      flush()
+      heading = h[1].replace(/\[.*?\]\(.*?\)/g, '').trim()
+      const rest = block.split('\n').slice(1).join('\n').trim()
+      if (rest) buffer.push(rest)
+      continue
+    }
+    const size = buffer.reduce((n, b) => n + b.length + 2, 0)
+    if (size + block.length > MAX_CHARS && buffer.length > 0) flush()
+    // A single block longer than the limit (usually code) is cut into pieces.
+    if (block.length > MAX_CHARS) {
+      for (let i = 0; i < block.length; i += MAX_CHARS) {
+        buffer.push(block.slice(i, i + MAX_CHARS))
+        flush()
+      }
+    } else {
+      buffer.push(block)
+    }
+  }
+  flush()
+  return chunks
+}
+
+// The text that gets embedded: page title and heading give a short chunk its context.
+export function embeddingText(c: Chunk): string {
+  return `${c.title}${c.heading ? ` - ${c.heading}` : ''}\n\n${c.content}`
+}

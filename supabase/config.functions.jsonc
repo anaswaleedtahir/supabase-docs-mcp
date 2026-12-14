@@ -1,8 +1,0 @@
-// Merge this into the "functions" part of supabase/config.jsonc (created by `npx supabase init`).
-// Both functions check their own callers, so the gateway's JWT check is turned off for them.
-{
-  "functions": {
-    "mcp": { "verify_jwt": false },
-    "embed": { "verify_jwt": false }
-  }
-}

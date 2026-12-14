@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 1 of 3. `search_docs` works locally. Evals land in week 2, the CI quality gate in week 3.
+> Status: week 1 of 3. `search_docs` works locally; 9 of 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Evals land in week 2, the CI quality gate in week 3.
 
 ## What it does
 
@@ -20,13 +20,31 @@ scripts/ingest.ts ──▶ Edge Function `embed` ──▶ upsert into doc_chun
 
 ## Run it locally
 
-Needs Docker, Node 20+, Deno and the Supabase CLI (installed here as a dev dependency).
+Needs Docker (or Podman with its Docker-compatible socket), Node 20+ and Deno. The Supabase CLI is installed as a dev dependency.
 
 ```bash
 npm install
-npx supabase start                      # applies the migration in supabase/migrations
-npx supabase functions serve            # serves `mcp` and `embed`
-deno task ingest                        # loads docs-src/ into doc_chunks
+deno task docs                          # downloads the guides into docs-src/, pinned to one commit
+
+# The shared ingest token has to exist before the stack starts
+echo "INGEST_TOKEN=$(openssl rand -hex 32)" > supabase/functions/.env
+
+npx supabase start                      # applies the migration and serves `mcp` and `embed`
+
+# .env for the ingest script: local URL, secret key, and the same token
+{
+  echo "SUPABASE_URL=http://127.0.0.1:54321"
+  npx supabase status -o env | sed -n 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/p'
+  cat supabase/functions/.env
+} > .env
+
+deno task ingest                        # loads docs-src/ into doc_chunks; re-runs skip unchanged chunks
+```
+
+On Fedora and other SELinux systems, functions fail with `BOOT_ERROR` ("failed to determine entrypoint") until containers may read the functions folder:
+
+```bash
+chcon -R -t container_file_t supabase/functions
 ```
 
 Then point an MCP client at `http://127.0.0.1:54321/functions/v1/mcp`, for example:
@@ -48,7 +66,9 @@ Filled in week 2: task success with and without the tool, run-to-run variance, t
 
 ## What didn't work
 
-Filled in as I go.
+- **Embedding 8 chunks per request.** Long chunks take up to 0.5s of CPU each and an edge function worker gets about 2s, so workers were killed partway through ingest. Batches of 2 work.
+- **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8.
+- **Open: "How do I set a secret for my deployed Edge Functions?"** The right page (`secrets`) ranks 4th, behind passages about *secret keys*. The test expects the top 3 and still fails. Candidate for the hybrid search experiment.
 
 ## Data
 

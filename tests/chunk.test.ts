@@ -61,3 +61,27 @@ Deno.test('embedding text carries title and heading', () => {
   const [, second] = chunkMdx(page, 'x')
   assert(embeddingText(second).startsWith('Environment variables - Local secrets'))
 })
+
+Deno.test('strips $-prefixed components such as <$CodeSample />', () => {
+  const text = cleanMdx('Before.\n\n<$CodeSample\npath="/a/b.ts"\nlanguage="typescript"\n/>\n\nAfter.')
+  assertEquals(text, 'Before.\n\nAfter.')
+})
+
+Deno.test('applies the size limit to text directly under a heading', () => {
+  const chunks = chunkMdx(`## Heading\n${'word '.repeat(800)}`, 'x')
+  assert(chunks.length > 1)
+  assert(chunks.every((c) => c.content.length <= 1500 && c.heading === 'Heading'))
+  assertEquals(chunks.flatMap((c) => c.content.split(/\s+/)).length, 800)
+})
+
+Deno.test('splits long code blocks on line breaks and fences every piece', () => {
+  const lines = Array.from({ length: 120 }, (_, i) => `const value${i} = compute(${i})`)
+  const chunks = chunkMdx('```ts\n' + lines.join('\n') + '\n```', 'x')
+  assert(chunks.length > 1)
+  for (const c of chunks) {
+    assert(c.content.length <= 1500)
+    assert(c.content.startsWith('```ts\n') && c.content.endsWith('\n```'))
+  }
+  const rejoined = chunks.flatMap((c) => c.content.split('\n').slice(1, -1))
+  assertEquals(rejoined, lines)
+})

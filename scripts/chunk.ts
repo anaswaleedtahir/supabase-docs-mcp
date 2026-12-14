@@ -15,7 +15,7 @@ export function parseTitle(mdx: string): string | null {
   return line ? line[1] : null
 }
 
-// Drops frontmatter, import/export lines and JSX component tags, but leaves code blocks alone.
+// Drops frontmatter, import/export lines and JSX component tags (including <$CodeSample />), but leaves code blocks alone.
 export function cleanMdx(mdx: string): string {
   const body = mdx.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
   const parts = body.split(/(```[\s\S]*?```)/g)
@@ -25,7 +25,7 @@ export function cleanMdx(mdx: string): string {
         ? part
         : part
             .replace(/^(import|export)\s.*$/gm, '')
-            .replace(/<\/?[A-Z][A-Za-z0-9.]*(\s[^>]*)?\/?>/g, '')
+            .replace(/<\/?\$?[A-Z][A-Za-z0-9.]*(\s[^>]*)?\/?>/g, '')
             .replace(/[ \t]{2,}/g, ' ') // padded markdown tables waste most of the budget
             .replace(/\|\s?-{3,}\s?/g, '|---')
             .replace(/\n{3,}/g, '\n\n')
@@ -44,6 +44,34 @@ function blocks(text: string): string[] {
   return out.filter((b) => b.length > 0)
 }
 
+// Cuts a block that is over the limit into pieces, on line breaks where possible.
+// Each piece of a code block gets its own opening and closing fence, so it stays valid markdown.
+function splitBlock(block: string): string[] {
+  if (block.length <= MAX_CHARS) return [block]
+  const code = block.match(/^(```[^\n]*\n)([\s\S]*?)\n?[ \t]*```$/)
+  const [open, body, close] = code ? [code[1], code[2], '\n```'] : ['', block, '']
+  const max = MAX_CHARS - open.length - close.length
+
+  const pieces: string[] = []
+  let current = ''
+  for (let line of body.split('\n')) {
+    if (current && current.length + 1 + line.length > max) {
+      pieces.push(current)
+      current = ''
+    }
+    // A single line over the limit is cut at a space, or mid-word if it has none.
+    while (line.length > max) {
+      const space = line.lastIndexOf(' ', max)
+      const cut = space > 0 ? space : max
+      pieces.push(line.slice(0, cut))
+      line = line.slice(cut).trimStart()
+    }
+    current = current ? `${current}\n${line}` : line
+  }
+  if (current) pieces.push(current)
+  return pieces.filter((p) => p.trim().length > 0).map((p) => open + p + close)
+}
+
 export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
   const title = parseTitle(mdx) ?? fallbackTitle
   const chunks: Chunk[] = []
@@ -56,26 +84,24 @@ export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
     buffer = []
   }
 
+  const add = (block: string) => {
+    for (const piece of splitBlock(block)) {
+      const size = buffer.reduce((n, b) => n + b.length + 2, 0)
+      if (size + piece.length > MAX_CHARS) flush()
+      buffer.push(piece)
+    }
+  }
+
   for (const block of blocks(cleanMdx(mdx))) {
     const h = block.match(/^#{2,3}\s+(.+)$/m)
     if (h && block.startsWith('#')) {
       flush()
       heading = h[1].replace(/\[.*?\]\(.*?\)/g, '').trim()
       const rest = block.split('\n').slice(1).join('\n').trim()
-      if (rest) buffer.push(rest)
+      if (rest) add(rest)
       continue
     }
-    const size = buffer.reduce((n, b) => n + b.length + 2, 0)
-    if (size + block.length > MAX_CHARS && buffer.length > 0) flush()
-    // A single block longer than the limit (usually code) is cut into pieces.
-    if (block.length > MAX_CHARS) {
-      for (let i = 0; i < block.length; i += MAX_CHARS) {
-        buffer.push(block.slice(i, i + MAX_CHARS))
-        flush()
-      }
-    } else {
-      buffer.push(block)
-    }
+    add(block)
   }
   flush()
   return chunks

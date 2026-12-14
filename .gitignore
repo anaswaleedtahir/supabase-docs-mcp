@@ -4,4 +4,5 @@ node_modules/
 !.env.example
 supabase/functions/.env
 supabase/.temp/
+supabase/.branches/
 docs-src/

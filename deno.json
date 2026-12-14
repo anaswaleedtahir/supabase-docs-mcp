@@ -1,5 +1,7 @@
 {
+  "nodeModulesDir": "none",
   "tasks": {
+    "docs": "scripts/fetch-docs.sh",
     "ingest": "deno run --allow-read --allow-net --allow-env --env-file=.env scripts/ingest.ts docs-src",
     "test:unit": "deno test --allow-read tests/chunk.test.ts",
     "test:search": "deno test --allow-net --allow-env tests/search.test.ts"

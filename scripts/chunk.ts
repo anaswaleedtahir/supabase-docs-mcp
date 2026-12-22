@@ -1,6 +1,7 @@
 // Splits one MDX docs page into chunks small enough for gte-small (512 tokens max).
 export interface Chunk {
   title: string
+  description: string | null
   heading: string | null
   index: number
   content: string
@@ -8,11 +9,27 @@ export interface Chunk {
 
 const MAX_CHARS = 1500 // roughly 350-400 tokens of English prose
 
-export function parseTitle(mdx: string): string | null {
+function parseFrontmatterField(mdx: string, field: string): string | null {
   const fm = mdx.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   if (!fm) return null
-  const line = fm[1].match(/^title:\s*['"]?(.+?)['"]?\s*$/m)
-  return line ? line[1] : null
+  const line = fm[1].match(new RegExp(`^${field}:\\s*(.+?)\\s*$`, 'm'))
+  if (!line) return null
+  const value = line[1]
+  if (
+    value.length >= 2 &&
+    ((value.startsWith("'") && value.endsWith("'")) || (value.startsWith('"') && value.endsWith('"')))
+  ) {
+    return value.slice(1, -1).trim() || null
+  }
+  return value || null
+}
+
+export function parseTitle(mdx: string): string | null {
+  return parseFrontmatterField(mdx, 'title')
+}
+
+export function parseDescription(mdx: string): string | null {
+  return parseFrontmatterField(mdx, 'description')
 }
 
 // Drops frontmatter, import/export lines and JSX component tags (including <$CodeSample />), but leaves code blocks alone.
@@ -74,13 +91,14 @@ function splitBlock(block: string): string[] {
 
 export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
   const title = parseTitle(mdx) ?? fallbackTitle
+  const description = parseDescription(mdx)
   const chunks: Chunk[] = []
   let heading: string | null = null
   let buffer: string[] = []
 
   const flush = () => {
     const content = buffer.join('\n\n').trim()
-    if (content.length > 0) chunks.push({ title, heading, index: chunks.length, content })
+    if (content.length > 0) chunks.push({ title, description, heading, index: chunks.length, content })
     buffer = []
   }
 
@@ -107,7 +125,8 @@ export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
   return chunks
 }
 
-// The text that gets embedded: page title and heading give a short chunk its context.
+// The text that gets embedded: page title, description and heading give a short chunk its context.
 export function embeddingText(c: Chunk): string {
-  return `${c.title}${c.heading ? ` - ${c.heading}` : ''}\n\n${c.content}`
+  const page = c.description ? `${c.title}: ${c.description}` : c.title
+  return `${page}${c.heading ? ` - ${c.heading}` : ''}\n\n${c.content}`
 }

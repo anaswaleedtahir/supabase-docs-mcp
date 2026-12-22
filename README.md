@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 1 of 3. `search_docs` works locally; 9 of 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Evals land in week 2, the CI quality gate in week 3.
+> Status: week 1 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Evals land in week 2, the CI quality gate in week 3.
 
 ## What it does
 
@@ -68,7 +68,7 @@ Filled in week 2: task success with and without the tool, run-to-run variance, t
 
 - **Embedding 8 chunks per request.** Long chunks take up to 0.5s of CPU each and an edge function worker gets about 2s, so workers were killed partway through ingest. Batches of 2 work.
 - **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8.
-- **Open: "How do I set a secret for my deployed Edge Functions?"** The right page (`secrets`) ranks 4th, behind passages about *secret keys*. The test expects the top 3 and still fails. Candidate for the hybrid search experiment.
+- **Embedding only title and heading for chunks.** `"How do I set a secret for my deployed Edge Functions?"` ranked `secrets.mdx` 4th behind passages about *secret keys* because its title is `Environment variables`, while the page topic (`Set, read, and deploy Edge Function secrets.`) lived in the frontmatter `description` that the chunker dropped. Including frontmatter `description` in `embeddingText` moved `secrets.mdx` to #1.
 
 ## Data
 

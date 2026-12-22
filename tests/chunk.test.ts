@@ -1,6 +1,6 @@
 // Offline unit tests for the chunker: deno test tests/chunk.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1'
-import { chunkMdx, cleanMdx, embeddingText, parseTitle } from '../scripts/chunk.ts'
+import { chunkMdx, cleanMdx, embeddingText, parseDescription, parseTitle } from '../scripts/chunk.ts'
 
 const page = `---
 id: 'functions-secrets'
@@ -60,6 +60,18 @@ Deno.test('keeps every chunk under the size limit', () => {
 Deno.test('embedding text carries title and heading', () => {
   const [, second] = chunkMdx(page, 'x')
   assert(embeddingText(second).startsWith('Environment variables - Local secrets'))
+})
+
+Deno.test('reads description from frontmatter and includes it in embedding text', () => {
+  const withDesc = `---\ntitle: 'Environment variables'\ndescription: 'Set, read, and deploy Edge Function secrets.'\n---\n\n## Production secrets\n\nRun \`supabase secrets set\`.`
+  assertEquals(parseDescription(withDesc), 'Set, read, and deploy Edge Function secrets.')
+  assertEquals(parseDescription(page), null)
+  const [chunk] = chunkMdx(withDesc, 'x')
+  assert(
+    embeddingText(chunk).startsWith(
+      'Environment variables: Set, read, and deploy Edge Function secrets. - Production secrets'
+    )
+  )
 })
 
 Deno.test('strips $-prefixed components such as <$CodeSample />', () => {

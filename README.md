@@ -7,7 +7,7 @@ An MCP server on Supabase Edge Functions that lets an AI agent search the Supaba
 ## What it does
 
 - **`search_docs`**: semantic search over the Edge Functions guides (gte-small embeddings, pgvector, HNSW index). Returns passages with the page URL so the agent can cite it.
-- **Coming in week 2**: `query_records`, a read-only tool scoped to the signed-in user through Supabase Auth and row level security.
+- **`query_records`**: the signed-in user's own Edge Function deploy history (what failed, when, and with which error code), read from the `deployments` table. It needs a Supabase Auth access token. The function queries as that user, so row level security returns only their rows. Filters: `status`, `function_name`, `error_code`, `since` and `limit`. `search_docs` stays public and works with no token.
 
 ## Architecture
 
@@ -31,10 +31,10 @@ echo "INGEST_TOKEN=$(openssl rand -hex 32)" > supabase/functions/.env
 
 npx supabase start                      # applies the migration and serves `mcp` and `embed`
 
-# .env for the ingest script: local URL, secret key, and the same token
+# .env for the ingest script and tests: local URL, secret and publishable keys, and the same token
 {
   echo "SUPABASE_URL=http://127.0.0.1:54321"
-  npx supabase status -o env | sed -n 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/p'
+  npx supabase status -o env | sed -n -e 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/p' -e 's/^PUBLISHABLE_KEY=/SUPABASE_PUBLISHABLE_KEY=/p'
   cat supabase/functions/.env
 } > .env
 
@@ -53,6 +53,17 @@ Then point an MCP client at `http://127.0.0.1:54321/functions/v1/mcp`, for examp
 claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v1/mcp
 ```
 
+## Calling `query_records` with a token
+
+`query_records` only works for a signed-in user. Send a Supabase Auth access token as a Bearer token:
+
+```bash
+claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v1/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+Get the token from `supabase.auth.signInWithPassword()` (`session.access_token`). Access tokens expire after an hour by default, so you have to replace the header when it does. OAuth sign-in for MCP clients is not implemented. Without a valid token, `query_records` returns an error that says so. `search_docs` is unaffected. Service role keys, anon keys and API keys are rejected.
+
 ## Tests
 
 ```bash
@@ -60,6 +71,7 @@ deno task test:unit     # chunker, offline
 deno task test:tasks    # eval answer key against the docs, offline
 deno task test:evals    # eval parser, citations and variance stats, offline
 deno task test:search   # retrieval checks against the local stack
+deno task test:records  # query_records against the local stack (creates and deletes two test users)
 ```
 
 ## Evals

@@ -1,6 +1,9 @@
 // Asks search_docs each eval question word for word and checks whether the facts needed to answer it
 // come back. No model involved: this separates "search missed it" from "the agent misused it".
 // Needs the local stack with docs loaded. Run: deno task eval:retrieval
+// With --min-facts=N or --min-complete=N it exits 1 below that floor, which is how CI uses it.
+import { parseArgs } from 'jsr:@std/cli@1/parse-args'
+
 const MCP_URL = Deno.env.get('MCP_URL') ?? 'http://127.0.0.1:54321/functions/v1/mcp'
 const LIMIT = 5 // the tool's default
 
@@ -56,3 +59,14 @@ for (const task of tasks) {
 
 console.log(`\nFacts found: ${factsFound}/${facts}. Questions with every fact found: ${complete}/${answerable}.`)
 console.log(`Uncovered questions that correctly returned nothing: ${rejected}/${tasks.length - answerable}.`)
+
+const floors = parseArgs(Deno.args, { string: ['min-facts', 'min-complete'] })
+for (const [name, value, floor] of [
+  ['facts found', factsFound, floors['min-facts']],
+  ['complete questions', complete, floors['min-complete']],
+] as const) {
+  if (floor !== undefined && !(value >= Number(floor))) {
+    console.error(`FAILED: ${name} ${value} is below the floor of ${floor}.`)
+    Deno.exitCode = 1
+  }
+}

@@ -426,3 +426,43 @@ export function formatSummaryMarkdown(
 
   return lines.join('\n')
 }
+
+export interface GateResult {
+  passed: boolean
+  passRate: number
+  problems: string[]
+  flaky: string[]
+}
+
+export const GATE_MIN_TRIALS = 3
+export const GATE_MIN_PASS_RATE = 0.9
+
+/**
+ * Merge gate for the with-tool trials. A single miss is normal model noise, so a task only counts as
+ * broken when it fails every trial, which is how the real gaps in the week 2 run looked. The pass-rate
+ * floor catches many tasks getting a little worse at once.
+ */
+export function evaluateGate(grades: TrialGrade[], taskIds: string[]): GateResult {
+  const withTool = grades.filter((g) => g.mode === 'with')
+  const problems: string[] = []
+  const flaky: string[] = []
+
+  for (const id of taskIds) {
+    const trials = withTool.filter((g) => g.taskId === id)
+    const passes = trials.filter((g) => g.passed).length
+    // A partial run must never pass the gate just because the missing tasks could not fail.
+    if (trials.length < GATE_MIN_TRIALS) {
+      problems.push(`${id}: only ${trials.length} of ${GATE_MIN_TRIALS} trials were graded`)
+    } else if (passes === 0) {
+      problems.push(`${id}: failed all ${trials.length} trials. Last reason: ${trials[trials.length - 1].reason.slice(0, 200)}`)
+    } else if (passes < trials.length) {
+      flaky.push(id)
+    }
+  }
+
+  const passRate = withTool.length === 0 ? 0 : withTool.filter((g) => g.passed).length / withTool.length
+  if (passRate < GATE_MIN_PASS_RATE) {
+    problems.push(`Pass rate ${(passRate * 100).toFixed(1)}% is below ${GATE_MIN_PASS_RATE * 100}%`)
+  }
+  return { passed: problems.length === 0, passRate, problems, flaky }
+}

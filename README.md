@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 2 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 87.5% without (see [Results](#results) for caveats). The CI quality gate lands in week 3.
+> Status: week 3 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 87.5% without (see [Results](#results) for caveats). The [CI quality gate](#ci-quality-gate) is written but has not run on GitHub yet.
 
 ## What it does
 
@@ -69,7 +69,7 @@ Get the token from `supabase.auth.signInWithPassword()` (`session.access_token`)
 ```bash
 deno task test:unit     # chunker and token rules, offline
 deno task test:tasks    # eval answer key against the docs, offline
-deno task test:evals    # eval parser, citations and variance stats, offline
+deno task test:evals    # eval parser, variance stats and merge gate, offline
 deno task test:search   # retrieval checks against the local stack
 deno task test:records  # query_records against the local stack (creates and deletes two test users)
 ```
@@ -119,6 +119,21 @@ How to read it:
 - With the tool, every answerable trial cited an expected docs page. The baseline was not asked to cite, so that is not a fair comparison.
 
 **Judge checks**: the verdicts match a hand reading of 30 trials (which also informed the rubric), a second pass over those 30 gave identical verdicts on every fact, and all 8 deliberately fabricated answers to not-covered questions were rejected.
+
+## CI quality gate
+
+| Check | When | Cost | Blocks a merge when |
+| --- | --- | --- | --- |
+| `offline` | every pull request | free | types, unit tests or the eval answer key break |
+| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions |
+| `benchmark` | on demand, or when a pull request changes search or the scoring | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
+
+- **One miss does not block.** Model answers vary, so a task only counts as broken when it fails every trial. The real gaps in the results above all looked like that. Scored against those results, the gate passes the run with the tool and blocks the run without it.
+- **Automatic runs skip the no-tool baseline**, because changes here cannot affect it. Start the workflow by hand with `compare` on to refresh the table (about $3.80).
+- `scripts/needs-benchmark.sh` decides which files trigger the paid run. Drafts and forks are never benchmarked automatically.
+- The model, judge and Claude Code versions are pinned, so scores move when this repo changes.
+
+Setup: add an `ANTHROPIC_API_KEY` repository secret, set a monthly spend limit on that key, and make `offline`, `stack` and `benchmark` required checks on `main`.
 
 ## What didn't work
 

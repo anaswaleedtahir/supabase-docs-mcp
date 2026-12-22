@@ -1,0 +1,74 @@
+# Free checks on every pull request. No model calls and no secrets.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # turns on pipefail
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docs
+        with:
+          path: docs-src
+          key: docs-${{ hashFiles('scripts/fetch-docs.sh') }}
+      - if: steps.docs.outputs.cache-hit != 'true'
+        run: deno task docs
+      - run: deno check evals/*.ts scripts/*.ts tests/*.ts
+      - run: deno task test:unit
+      - run: deno task test:tasks
+      - run: deno task test:evals
+
+  # Search quality and the query_records access rules, against a real local stack.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docs
+        with:
+          path: docs-src
+          key: docs-${{ hashFiles('scripts/fetch-docs.sh') }}
+      - if: steps.docs.outputs.cache-hit != 'true'
+        run: deno task docs
+      - run: npm ci
+      - run: scripts/ci-stack.sh
+      - run: deno task test:search
+      - run: deno task test:records
+      # The current scores. Raise them when search improves; lowering them should need a reason.
+      - run: deno task eval:retrieval --min-facts=22 --min-complete=10
+      - if: failure()
+        run: docker ps -a --format '{{.Names}} {{.Status}}'; docker logs --tail 50 "$(docker ps -aqf name=supabase_edge_runtime)"

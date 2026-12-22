@@ -94,6 +94,8 @@ const JUDGE_SYSTEM =
   'You are a strict, factual evaluator grading an assistant response against a reference answer key. ' +
   'Judge meaning, not wording. Apply the rules exactly as written, the same way for every answer, and write the reason before the verdict. Return only the requested JSON.'
 
+let judgeCostUsd = 0
+
 /** Retries transient judge failures so one bad call does not throw away the whole grading pass. */
 async function callJudge<T>(prompt: string, schema: string, attempts = 3): Promise<T> {
   for (let attempt = 1; ; attempt++) {
@@ -133,6 +135,7 @@ async function callJudgeOnce<T>(prompt: string, schema: string): Promise<T> {
     throw new Error(`judge failed (${code}): ${new TextDecoder().decode(stderr).trim() || raw}`)
   }
   const envelope = JSON.parse(raw)
+  judgeCostUsd += Number(envelope.total_cost_usd ?? 0)
   if (envelope.structured_output) return envelope.structured_output as T
   return JSON.parse(envelope.result) as T
 }
@@ -288,4 +291,5 @@ for (const mode of runFile.modes) {
     console.log(`\nDisagreeing tasks across trials (${mode}): ${s.variance.disagreeingTasks.join(', ')}`)
   }
 }
-console.log(`\nSaved graded results to ${gradedPath}`)
+console.log(`\nJudge cost: $${judgeCostUsd.toFixed(4)}`)
+console.log(`Saved graded results to ${gradedPath}`)

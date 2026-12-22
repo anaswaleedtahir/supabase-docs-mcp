@@ -1,5 +1,6 @@
 # The paid agent benchmark: 24 tasks x 3 trials with Claude. Runs on demand, and on a pull request only
-# when it changes search or the scoring (see scripts/needs-benchmark.sh). Needs the ANTHROPIC_API_KEY secret.
+# when it changes search or the scoring (see scripts/needs-benchmark.sh). Optional: without an ANTHROPIC_API_KEY
+# secret, pull requests get a warning to run `deno task eval:benchmark` locally, which uses your Claude login.
 # When it is not needed the job is skipped, which GitHub counts as passing, so it can be a required check.
 name: Benchmark
 
@@ -44,6 +45,7 @@ jobs:
           DRAFT: ${{ github.event.pull_request.draft }}
           # Pull requests from forks get no secrets. Review those, then start the benchmark by hand.
           FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
             needed=true
@@ -51,6 +53,9 @@ jobs:
             needed=$(git diff --name-only --no-renames "$BASE...$HEAD" | scripts/needs-benchmark.sh)
             if [ "$needed" = true ] && { [ "$DRAFT" = true ] || [ "$FORK" = true ]; }; then
               echo "::warning::This changes search or scoring, but drafts and forks are not benchmarked."
+              needed=false
+            elif [ "$needed" = true ] && [ "$HAS_KEY" != true ]; then
+              echo "::warning::This changes search or scoring, but there is no API key here. Run 'deno task eval:benchmark' locally before merging."
               needed=false
             fi
           fi

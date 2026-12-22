@@ -126,14 +126,20 @@ How to read it:
 | --- | --- | --- | --- |
 | `offline` | every pull request | free | types, unit tests or the eval answer key break |
 | `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions |
-| `benchmark` | on demand, or when a pull request changes search or the scoring | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
+| `benchmark` | on demand, or when a pull request changes search or the scoring; needs an API key | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
 
 - **One miss does not block.** Model answers vary, so a task only counts as broken when it fails every trial. The real gaps in the results above all looked like that. Scored against those results, the gate passes the run with the tool and blocks the run without it.
 - **Automatic runs skip the no-tool baseline**, because changes here cannot affect it. Start the workflow by hand with `compare` on to refresh the table (about $3.80).
 - `scripts/needs-benchmark.sh` decides which files trigger the paid run. Drafts and forks are never benchmarked automatically.
 - The model, judge and Claude Code versions are pinned, so scores move when this repo changes.
 
-Setup: add an `ANTHROPIC_API_KEY` repository secret, set a monthly spend limit on that key, and make `offline`, `stack` and `benchmark` required checks on `main`.
+**Without an API key**, the `benchmark` job is skipped with a warning. Run the same benchmark and gate locally before merging a search change. It uses your Claude Code login, so it counts against your plan's usage limit:
+
+```bash
+deno task eval:benchmark
+```
+
+Setup: make `offline` and `stack` required checks on `main`. To run the benchmark in CI as well, add an `ANTHROPIC_API_KEY` repository secret, set a monthly spend limit on that key, and make `benchmark` required too.
 
 ## What didn't work
 

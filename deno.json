@@ -12,6 +12,7 @@
     "eval:threshold": "deno run --allow-net --allow-env --allow-read --env-file=.env evals/threshold.ts",
     "eval:run": "deno run --allow-read --allow-write --allow-net --allow-env --allow-run=claude evals/run.ts",
     "eval:grade": "deno run --allow-read --allow-write --allow-run=claude evals/grade.ts",
-    "eval:gate": "deno run --allow-read evals/gate.ts"
+    "eval:gate": "deno run --allow-read evals/gate.ts",
+    "eval:benchmark": "deno task eval:run --modes=with --trials=3 --model=claude-sonnet-5-6 --out=evals/results/benchmark.json && deno task eval:grade evals/results/benchmark.json --judge-model=claude-sonnet-5-6 --out=evals/results/benchmark.graded.json && deno task eval:gate evals/results/benchmark.graded.json"
   }
 }

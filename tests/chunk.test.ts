@@ -62,15 +62,15 @@ Deno.test('embedding text carries title and heading', () => {
   assert(embeddingText(second).startsWith('Environment variables - Local secrets'))
 })
 
-Deno.test('reads description from frontmatter and includes it in embedding text', () => {
+Deno.test('reads description from frontmatter and puts it at the end of the embedding text', () => {
   const withDesc = `---\ntitle: 'Environment variables'\ndescription: 'Set, read, and deploy Edge Function secrets.'\n---\n\n## Production secrets\n\nRun \`supabase secrets set\`.`
   assertEquals(parseDescription(withDesc), 'Set, read, and deploy Edge Function secrets.')
   assertEquals(parseDescription(page), null)
   const [chunk] = chunkMdx(withDesc, 'x')
-  assert(
-    embeddingText(chunk).startsWith(
-      'Environment variables: Set, read, and deploy Edge Function secrets. - Production secrets'
-    )
+  // Last, so it adds page context without outweighing the passage.
+  assertEquals(
+    embeddingText(chunk),
+    'Environment variables - Production secrets\n\nRun `supabase secrets set`.\n\nSet, read, and deploy Edge Function secrets.'
   )
 })
 

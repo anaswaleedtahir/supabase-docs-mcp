@@ -87,14 +87,14 @@ deno task eval:grade                                    # grades the latest run 
 
 ## Results
 
-**Retrieval baseline** (top 5, cutoff 0.8): 22 of 34 facts found; 10 of 20 answerable questions had every fact.
+**Retrieval baseline** (top 5, cutoff 0.8): 24 of 34 facts found; 12 of 20 answerable questions had every fact.
 
 **`MIN_SIMILARITY` sweep** (`deno task eval:threshold`):
-- Answerable top-1 similarity: `0.859..0.949`
-- In-domain uncovered top-1 similarity: `0.905..0.922` (overlaps covered questions, so abstention must come from the agent, not a cutoff)
-- Off-topic top-1 similarity: `0.745..0.755` (`0.78..0.85` rejects 4/4 off-topic queries with zero recall loss, confirming `0.80`)
+- Answerable top-1 similarity: `0.859..0.956`
+- In-domain uncovered top-1 similarity: `0.902..0.917` (overlaps covered questions, so abstention must come from the agent, not a cutoff)
+- Off-topic top-1 similarity: `0.745..0.752` (`0.78..0.85` rejects 4/4 off-topic queries with zero recall loss, confirming `0.80`)
 
-**Agent comparison** (2026-12-22): 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-sonnet-5-6`. 144 runs, no errors, $2.32 excluding the judge.
+**Agent comparison** (2026-12-22): 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-sonnet-5-6`. 144 runs, no errors, $2.32 excluding the judge. Measured before the page description moved to the end of each chunk, when retrieval found 22 of 34 facts.
 
 | Metric | Without tool | With `search_docs` | Delta |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ How to read it:
 | Check | When | Cost | Blocks a merge when |
 | --- | --- | --- | --- |
 | `offline` | every pull request | free | types, unit tests or the eval answer key break |
-| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions |
+| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 24 of 34 facts or 12 of 20 complete questions |
 | `benchmark` | on demand, or when a pull request changes search or the scoring; needs an API key | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
 
 - **One miss does not block.** Model answers vary, so a task only counts as broken when it fails every trial. The real gaps in the results above all looked like that. Scored against those results, the gate passes the run with the tool and blocks the run without it.
@@ -144,8 +144,9 @@ Setup: make `offline` and `stack` required checks on `main`. To run the benchmar
 ## What didn't work
 
 - **Embedding 8 chunks per request.** Long chunks take up to 0.5s of CPU each and an edge function worker gets about 2s, so workers were killed partway through ingest. Batches of 2 work.
-- **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8.
-- **Embedding only title and heading for chunks.** `"How do I set a secret for my deployed Edge Functions?"` ranked `secrets.mdx` 4th behind passages about *secret keys* because its title is `Environment variables`, while the page topic (`Set, read, and deploy Edge Function secrets.`) lived in the frontmatter `description` that the chunker dropped. Including frontmatter `description` in `embeddingText` moved `secrets.mdx` to #1.
+- **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8, which only stops off-topic questions: questions about Edge Functions that the docs do not cover (uptime SLA, Python) score around 0.9, the same as covered ones.
+- **Embedding only title and heading for chunks.** `"How do I set a secret for my deployed Edge Functions?"` ranked `secrets.mdx` 4th behind passages about *secret keys*: its title is `Environment variables`, and the page topic lives in the frontmatter `description` that the chunker dropped.
+- **Putting that description in front of every chunk.** It moved `secrets.mdx` to #1, but retrieval fell from 23 to 22 of 34 facts, because the description outweighed what the passage itself says. At the end of the chunk, `secrets.mdx` stays #1 and 24 facts come back. Measured over the same 24 questions, so expect some fit to them.
 - **A Haiku judge with a loose rubric.** It scored the baseline 81.9% instead of 87.5%: it failed two answers that did abstain, and two that were nearly identical to answers it passed. Reading every failure by hand caught it. Splitting abstention into "says it is unavailable" and "fabricates", spelling out what counts as conveying a fact, and judging with Sonnet fixed all four.
 
 ## Data

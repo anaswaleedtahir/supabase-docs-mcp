@@ -6,7 +6,7 @@
 //   deno task eval:run -- --modes=without,with --tasks=smtp-ports,cron-401 --trials=1
 import { parseArgs } from 'jsr:@std/cli@1/parse-args'
 import { ensureDir } from 'jsr:@std/fs@1/ensure-dir'
-import { type EvalMode, type EvalRunFile, parseStreamJson, type Task, type TrialRun } from './types.ts'
+import { type EvalMode, type EvalRunFile, parseStreamJson, serialSaver, type Task, type TrialRun } from './types.ts'
 
 const SYSTEM_WITHOUT =
   'You are a concise, accurate assistant answering questions about Supabase Edge Functions. ' +
@@ -170,6 +170,15 @@ console.log(
 )
 console.log(`Saving to ${outPath}\n`)
 
+// Write a temporary file and rename it, so stopping mid-write cannot corrupt the results so far.
+const save = serialSaver(
+  () => JSON.stringify(runFile, null, 2) + '\n',
+  async (text) => {
+    await Deno.writeTextFile(`${outPath}.tmp`, text)
+    await Deno.rename(`${outPath}.tmp`, outPath)
+  },
+)
+
 let nextIdx = 0
 let done = 0
 
@@ -189,7 +198,7 @@ async function worker() {
     if (result.isError && result.error) {
       console.error(`    error: ${result.error.slice(0, 200)}`)
     }
-    await Deno.writeTextFile(outPath, JSON.stringify(runFile, null, 2) + '\n')
+    await save()
   }
 }
 

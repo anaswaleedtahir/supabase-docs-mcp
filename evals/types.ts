@@ -466,3 +466,17 @@ export function evaluateGate(grades: TrialGrade[], taskIds: string[]): GateResul
   }
   return { passed: problems.length === 0, passRate, problems, flaky }
 }
+
+/**
+ * Returns a save function for a file that several workers update. Saves run one at a time, and each
+ * takes its snapshot when it starts writing, so an older one can never land on top of a newer one.
+ */
+export function serialSaver(snapshot: () => string, write: (text: string) => Promise<void>): () => Promise<void> {
+  let last: Promise<void> = Promise.resolve()
+  return () => (last = last.then(() => write(snapshot())))
+}
+
+/** The most recently created run. File names do not sort by age: benchmark.json comes after every date. */
+export function newestRun(runs: { path: string; createdAt: string }[]): string | undefined {
+  return runs.toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).at(-1)?.path
+}

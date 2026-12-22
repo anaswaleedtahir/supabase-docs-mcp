@@ -14,6 +14,7 @@ import {
   formatSummaryMarkdown,
   type GradedRunFile,
   type ModeSummary,
+  newestRun,
   summarizeMode,
   type Task,
   type TrialGrade,
@@ -36,18 +37,19 @@ const effort = args.effort
 const concurrency = Math.max(1, Number(args.concurrency) || 2)
 
 async function latestRunFile(): Promise<string> {
-  const entries: string[] = []
+  const found: { path: string; createdAt: string }[] = []
   try {
     for await (const e of Deno.readDir('evals/results')) {
       if (e.isFile && e.name.endsWith('.json') && !e.name.endsWith('.graded.json')) {
-        entries.push(`evals/results/${e.name}`)
+        const path = `evals/results/${e.name}`
+        const run: EvalRunFile = JSON.parse(await Deno.readTextFile(path))
+        found.push({ path, createdAt: run.createdAt })
       }
     }
-  } catch {
-    // directory missing
+  } catch (err) {
+    if (!(err instanceof Deno.errors.NotFound)) throw err
   }
-  entries.sort()
-  const latest = entries.at(-1)
+  const latest = newestRun(found)
   if (!latest) throw new Error('No run files found in evals/results/. Run `deno task eval:run` first.')
   return latest
 }

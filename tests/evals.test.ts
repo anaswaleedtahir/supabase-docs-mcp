@@ -5,7 +5,9 @@ import {
   expectedPagesForTask,
   extractCitedPages,
   formatSummaryMarkdown,
+  newestRun,
   parseStreamJson,
+  serialSaver,
   summarizeMode,
   type Task,
   type TrialGrade,
@@ -129,4 +131,33 @@ Deno.test('summarizeMode computes pass rate, fact recall, variance (pass^k / pas
   const md = formatSummaryMarkdown({ with: summary })
   assert(md.includes('| Overall pass rate | 25.0% |'))
   assert(md.includes('| Fact recall (answerable) | 75.0% |'))
+})
+
+Deno.test('serialSaver never overlaps writes and the last one has everything', async () => {
+  const items: number[] = []
+  const written: string[] = []
+  let active = 0
+  // The first write is the slowest, so without serializing it would finish last and win.
+  const save = serialSaver(() => items.join(','), async (text) => {
+    assertEquals(++active, 1)
+    await new Promise((r) => setTimeout(r, 12 - 2 * written.length))
+    written.push(text)
+    active--
+  })
+  await Promise.all([1, 2, 3, 4, 5].map((n) => {
+    items.push(n)
+    return save()
+  }))
+  assertEquals(written.length, 5)
+  assertEquals(written.at(-1), '1,2,3,4,5')
+})
+
+Deno.test('newestRun goes by creation time, not file name', () => {
+  const runs = [
+    { path: 'benchmark.json', createdAt: '2026-12-22T10:00:00.000Z' },
+    { path: '2026-12-23T09-00-00-sonnet.json', createdAt: '2026-12-23T09:00:00.000Z' },
+    { path: '2026-12-21T09-00-00-sonnet.json', createdAt: '2026-12-21T09:00:00.000Z' },
+  ]
+  assertEquals(newestRun(runs), '2026-12-23T09-00-00-sonnet.json')
+  assertEquals(newestRun([]), undefined)
 })

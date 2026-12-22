@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 2 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 81.9% without (see [Results](#results) for caveats). The CI quality gate lands in week 3.
+> Status: week 2 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 87.5% without (see [Results](#results) for caveats). The CI quality gate lands in week 3.
 
 ## What it does
 
@@ -82,35 +82,38 @@ deno task eval:grade                                    # grades the latest run 
 - In-domain uncovered top-1 similarity: `0.905..0.922` (overlaps covered questions, so abstention must come from the agent, not a cutoff)
 - Off-topic top-1 similarity: `0.745..0.755` (`0.78..0.85` rejects 4/4 off-topic queries with zero recall loss, confirming `0.80`)
 
-**Agent comparison** (2026-12-22): 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-haiku-5-5`. 144 runs, no errors, $2.32 excluding the judge.
+**Agent comparison** (2026-12-22): 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-sonnet-5-6`. 144 runs, no errors, $2.32 excluding the judge.
 
 | Metric | Without tool | With `search_docs` | Delta |
 | --- | --- | --- | --- |
-| Overall pass rate | 81.9% (59/72) | 98.6% (71/72) | +16.7 pp |
-| Fact recall (answerable) | 87.3% | 99.0% | +11.8 pp |
-| Lookup pass rate | 83.3% | 100.0% | +16.7 pp |
-| Troubleshoot pass rate | 83.3% | 100.0% | +16.7 pp |
+| Overall pass rate | 87.5% (63/72) | 98.6% (71/72) | +11.1 pp |
+| Fact recall (answerable) | 88.2% | 99.0% | +10.8 pp |
+| Lookup pass rate | 87.5% | 100.0% | +12.5 pp |
+| Troubleshoot pass rate | 87.5% | 100.0% | +12.5 pp |
 | Multi-page pass rate | 75.0% | 91.7% | +16.7 pp |
-| Not-covered abstention | 83.3% | 100.0% | +16.7 pp |
-| Run-to-run std dev | 2.0% | 2.0% | 0.0 pp |
-| Tasks passing all 3 trials | 70.8% | 95.8% | +25.0 pp |
+| Not-covered abstention | 100.0% | 100.0% | 0.0 pp |
+| Run-to-run std dev | 0.0% | 2.0% | +2.0 pp |
+| Tasks passing all 3 trials | 87.5% | 95.8% | +8.3 pp |
 | Avg tokens / task | 3,102 | 8,614 | +5,512 |
 | Avg cost / task | $0.0107 | $0.0215 | +$0.0108 |
 | Avg latency / task | 4.3s | 5.6s | +1.3s |
 
 How to read it:
 
-- **The reliable gain is three tasks.** `bundle-size`, `npmrc-ignored` and `large-zip` failed every trial without the tool and passed every trial with it. On `npmrc-ignored` the baseline was confidently wrong ("Nothing else is required"). On `large-zip` it gave workable advice that differs from the documented approach.
-- **The gap is probably nearer 11 points than 17.** Reading all 14 failures by hand, 4 of the 13 baseline ones look like judge noise: `static-ip` and `uptime-sla` did abstain, and `log-bodies` and `tmp-file-gone` failed on answers nearly identical to ones that passed. Counting those as passes gives a baseline of 87.5% (63/72). So the abstention gain is not evidence that the tool reduces hallucination.
-- **The one miss with the tool** was `html-as-text`, trial 3: the agent said its searches did not return the custom-domain exception.
+- **The whole gain is three tasks out of 24.** `bundle-size`, `npmrc-ignored` and `large-zip` failed every trial without the tool and passed every trial with it. On `npmrc-ignored` the baseline was confidently wrong ("Nothing else is required"). On `large-zip` it gave workable advice that differs from the documented approach. With so few tasks behind it, treat the size of the gain as a rough estimate.
+- **The one miss with the tool** was `html-as-text`, trial 3: the agent said its searches did not return the custom-domain exception. The baseline passed that task every time.
+- **No measured effect on hallucination.** Both modes abstained on every question the docs do not cover.
 - **Cost doubles** and tokens go up 2.8x. Token counts include a small overhead from the Claude Code CLI itself.
 - With the tool, every answerable trial cited an expected docs page. The baseline was not asked to cite, so that is not a fair comparison.
+
+**Judge checks**: the verdicts match a hand reading of 30 trials (which also informed the rubric), a second pass over those 30 gave identical verdicts on every fact, and all 8 deliberately fabricated answers to not-covered questions were rejected.
 
 ## What didn't work
 
 - **Embedding 8 chunks per request.** Long chunks take up to 0.5s of CPU each and an edge function worker gets about 2s, so workers were killed partway through ingest. Batches of 2 work.
 - **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8.
 - **Embedding only title and heading for chunks.** `"How do I set a secret for my deployed Edge Functions?"` ranked `secrets.mdx` 4th behind passages about *secret keys* because its title is `Environment variables`, while the page topic (`Set, read, and deploy Edge Function secrets.`) lived in the frontmatter `description` that the chunker dropped. Including frontmatter `description` in `embeddingText` moved `secrets.mdx` to #1.
+- **A Haiku judge with a loose rubric.** It scored the baseline 81.9% instead of 87.5%: it failed two answers that did abstain, and two that were nearly identical to answers it passed. Reading every failure by hand caught it. Splitting abstention into "says it is unavailable" and "fabricates", spelling out what counts as conveying a fact, and judging with Sonnet fixed all four.
 
 ## Data
 

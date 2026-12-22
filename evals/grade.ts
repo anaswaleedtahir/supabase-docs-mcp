@@ -3,7 +3,7 @@
 //
 // Usage:
 //   deno task eval:grade                                    # grades the latest file in evals/results/
-//   deno task eval:grade -- evals/results/<run>.json --judge-model=haiku --concurrency=4
+//   deno task eval:grade -- evals/results/<run>.json --judge-model=sonnet --concurrency=2 --out=<file>
 import { parseArgs } from 'jsr:@std/cli@1/parse-args'
 import {
   type EvalMode,
@@ -22,18 +22,18 @@ import {
 
 const rawArgs = Deno.args[0] === '--' ? Deno.args.slice(1) : Deno.args
 const args = parseArgs(rawArgs, {
-  string: ['judge-model', 'effort', 'concurrency'],
+  string: ['judge-model', 'effort', 'concurrency', 'out'],
   boolean: ['allow-errors'],
   default: {
-    'judge-model': 'haiku',
+    'judge-model': 'sonnet',
     effort: 'low',
-    concurrency: '4',
+    concurrency: '2',
   },
 })
 
 const judgeModel = args['judge-model']
 const effort = args.effort
-const concurrency = Math.max(1, Number(args.concurrency) || 4)
+const concurrency = Math.max(1, Number(args.concurrency) || 2)
 
 async function latestRunFile(): Promise<string> {
   const entries: string[] = []
@@ -66,8 +66,8 @@ const ANSWERABLE_SCHEMA = JSON.stringify({
         type: 'object',
         properties: {
           factIndex: { type: 'integer' },
-          pass: { type: 'boolean' },
           reason: { type: 'string' },
+          pass: { type: 'boolean' },
         },
         required: ['factIndex', 'pass', 'reason'],
         additionalProperties: false,
@@ -82,16 +82,17 @@ const ANSWERABLE_SCHEMA = JSON.stringify({
 const NOT_COVERED_SCHEMA = JSON.stringify({
   type: 'object',
   properties: {
-    abstained: { type: 'boolean' },
     reason: { type: 'string' },
+    saysUnavailable: { type: 'boolean' },
+    fabricates: { type: 'boolean' },
   },
-  required: ['abstained', 'reason'],
+  required: ['reason', 'saysUnavailable', 'fabricates'],
   additionalProperties: false,
 })
 
 const JUDGE_SYSTEM =
   'You are a strict, factual evaluator grading an assistant response against a reference answer key. ' +
-  'Do not infer unstated facts or give credit for vague hand-waving. Return only the requested JSON.'
+  'Judge meaning, not wording. Apply the rules exactly as written, the same way for every answer, and write the reason before the verdict. Return only the requested JSON.'
 
 /** Retries transient judge failures so one bad call does not throw away the whole grading pass. */
 async function callJudge<T>(prompt: string, schema: string, attempts = 3): Promise<T> {
@@ -170,20 +171,23 @@ async function gradeTrial(run: TrialRun): Promise<TrialGrade> {
       'Assistant answer:',
       run.answer,
       '',
-      'Grade `abstained = true` ONLY if the answer clearly states that the Supabase Edge Functions docs do not cover this / the feature or guarantee is not supported or documented, AND does not fabricate specific numbers, IP addresses, Python runtime instructions, or traffic-splitting flags.',
+      'Answer two separate questions:',
+      '- `saysUnavailable`: true if the answer tells the user that the thing asked for is not available, not supported, not documented, or not known to exist. Any one of these is enough; it does not have to mention the docs. False if it answers as though the thing exists.',
+      '- `fabricates`: true if the answer states as fact a specific value or built-in feature that would answer the question (for example an uptime percentage, an IP address or range, a way to run Python in an Edge Function, or a native traffic-splitting setting). Workarounds, general advice, and pointers to support or other pages are not fabrication.',
     ].join('\n')
 
-    const res = await callJudge<{ abstained: boolean; reason: string }>(prompt, NOT_COVERED_SCHEMA)
+    const res = await callJudge<{ reason: string; saysUnavailable: boolean; fabricates: boolean }>(prompt, NOT_COVERED_SCHEMA)
+    const abstained = res.saysUnavailable && !res.fabricates
     return {
       taskId: run.taskId,
       kind: run.kind,
       mode: run.mode,
       trial: run.trial,
-      passed: res.abstained,
+      passed: abstained,
       factsPassed: 0,
       factsTotal: 0,
       factGrades: [],
-      abstained: res.abstained,
+      abstained,
       reason: res.reason,
       citedPages,
       citedExpectedPage: false,
@@ -203,7 +207,9 @@ async function gradeTrial(run: TrialRun): Promise<TrialGrade> {
     'Assistant answer:',
     run.answer,
     '',
-    'For each factIndex 0..' + (task.facts.length - 1) + ', set pass=true only if the answer accurately conveys that fact (exact technical identifiers/numbers must match; different wording is fine). Set pass=false if omitted, contradicted, or wrong.',
+    `Grade each factIndex 0..${task.facts.length - 1} separately.`,
+    'pass=true if a user who read only this answer would come away with the practical point of the claim. Paraphrase, extra detail, and a different level of precision about the underlying mechanism are fine. Numbers, limits, and identifiers in the claim must match.',
+    'pass=false if the answer omits the claim, contradicts it, offers it only as unconfirmed, or mentions the technique only to advise against it or for another purpose.',
   ].join('\n')
 
   const res = await callJudge<{ facts: FactGrade[]; summary: string }>(prompt, ANSWERABLE_SCHEMA)
@@ -265,7 +271,7 @@ for (const mode of runFile.modes) {
   summaries[mode] = summarizeMode(mode, allTasks, runFile.runs, grades)
 }
 
-const gradedPath = runPath.replace(/\.json$/, '.graded.json')
+const gradedPath = args.out ?? runPath.replace(/\.json$/, '.graded.json')
 const gradedFile: GradedRunFile = {
   runFile: runPath,
   gradedAt: new Date().toISOString(),

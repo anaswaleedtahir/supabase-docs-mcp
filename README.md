@@ -67,7 +67,7 @@ Get the token from `supabase.auth.signInWithPassword()` (`session.access_token`)
 ## Tests
 
 ```bash
-deno task test:unit     # chunker, offline
+deno task test:unit     # chunker and token rules, offline
 deno task test:tasks    # eval answer key against the docs, offline
 deno task test:evals    # eval parser, citations and variance stats, offline
 deno task test:search   # retrieval checks against the local stack

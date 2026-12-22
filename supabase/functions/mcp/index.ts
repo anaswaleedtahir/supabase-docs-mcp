@@ -22,8 +22,8 @@ const session = new Supabase.ai.Session('gte-small')
 
 const publishableKey =
   JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}')['default'] ?? Deno.env.get('SUPABASE_ANON_KEY')!
-// The publishable key goes through RLS, which only allows reading doc_chunks.
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+// For search_docs and token checks. With only the publishable key, RLS allows reading doc_chunks and nothing else.
 const supabase = createClient(supabaseUrl, publishableKey)
 
 type Match = { title: string; heading: string | null; url: string; content: string; similarity: number }

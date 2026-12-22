@@ -3,7 +3,7 @@
   "tasks": {
     "docs": "scripts/fetch-docs.sh",
     "ingest": "deno run --allow-read --allow-net --allow-env --env-file=.env scripts/ingest.ts docs-src",
-    "test:unit": "deno test --allow-read tests/chunk.test.ts",
+    "test:unit": "deno test --allow-read tests/chunk.test.ts tests/auth.test.ts",
     "test:tasks": "deno test --allow-read tests/tasks.test.ts",
     "test:evals": "deno test --allow-read tests/evals.test.ts",
     "test:search": "deno test --allow-net --allow-env tests/search.test.ts",

@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 3 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 87.5% without (see [Results](#results) for caveats). The [CI quality gate](#ci-quality-gate) is written but has not run on GitHub yet.
+> Status: week 3 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 87.5% without (see [Results](#results) for caveats). The [CI quality gate](#ci-quality-gate) runs on every pull request.
 
 ## What it does
 

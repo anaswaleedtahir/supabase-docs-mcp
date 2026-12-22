@@ -1,0 +1,377 @@
+[
+  {
+    "id": "smtp-ports",
+    "kind": "lookup",
+    "question": "I want my edge function to talk to my mail server over SMTP directly. Are any ports blocked?",
+    "facts": [
+      {
+        "claim": "Outgoing connections to ports 25 and 587 are not allowed",
+        "page": "limits",
+        "quote": "Outgoing connections to ports `25` and `587` are not allowed."
+      }
+    ]
+  },
+  {
+    "id": "bundle-size",
+    "kind": "lookup",
+    "question": "My edge function bundle is 12MB. Can I deploy it from the Dashboard, or do I have to use the CLI?",
+    "facts": [
+      {
+        "claim": "Server-side bundling (Dashboard or Management API) is limited to 5MB, so 12MB is too big for it",
+        "page": "limits",
+        "quote": "5MB bundled server-side, such as with the Management API or Dashboard"
+      },
+      {
+        "claim": "Bundling locally with the CLI allows up to 20MB, so the CLI works",
+        "page": "limits",
+        "quote": "20MB bundled locally with the CLI"
+      }
+    ]
+  },
+  {
+    "id": "error-code-header",
+    "kind": "lookup",
+    "question": "An edge function request failed. How can my client code tell exactly which platform error it was, beyond the HTTP status?",
+    "facts": [
+      {
+        "claim": "Read the `sb-error-code` response header",
+        "page": "error-codes",
+        "quote": "the response includes a `sb-error-code` header that identifies the specific error",
+        "also_on": {
+          "status-codes": "look up the `sb-error-code` header that an error response can include"
+        }
+      }
+    ]
+  },
+  {
+    "id": "secret-redeploy",
+    "kind": "lookup",
+    "question": "I just changed a production secret with the Supabase CLI. Do I have to redeploy my edge functions before they see the new value?",
+    "facts": [
+      {
+        "claim": "No redeploy is needed; functions read the new secret immediately",
+        "page": "secrets",
+        "quote": "Your functions read a new secret immediately, so you don't need to redeploy."
+      }
+    ]
+  },
+  {
+    "id": "reserved-prefix",
+    "kind": "lookup",
+    "question": "Supabase won't let me create an edge function secret called SUPABASE_STRIPE_KEY. Why?",
+    "facts": [
+      {
+        "claim": "Secret names cannot start with `SUPABASE_`, because that prefix is reserved",
+        "page": "secrets",
+        "quote": "A secret name can't start with `SUPABASE_`. That prefix is reserved for the variables Supabase injects",
+        "also_on": {
+          "limits": "Names must not start with this prefix."
+        }
+      }
+    ]
+  },
+  {
+    "id": "region-without-header",
+    "kind": "lookup",
+    "question": "A third-party webhook calls my edge function and I can't add custom headers to it. How can I still make it run in a specific region?",
+    "facts": [
+      {
+        "claim": "Use the `forceFunctionRegion` query parameter",
+        "page": "regional-invocation",
+        "quote": "you can use `forceFunctionRegion` query parameter"
+      }
+    ]
+  },
+  {
+    "id": "region-failover",
+    "kind": "lookup",
+    "question": "I pin my edge function calls to us-east-1 with the x-region header. If that region has an outage, will my requests move to another region automatically?",
+    "facts": [
+      {
+        "claim": "No, requests with an explicit region are not re-routed automatically",
+        "page": "regional-invocation",
+        "quote": "requests will NOT be automatically re-routed to another region"
+      }
+    ]
+  },
+  {
+    "id": "log-bodies",
+    "kind": "lookup",
+    "question": "Where in the Supabase Dashboard can I see the request body that a client sent to my edge function?",
+    "facts": [
+      {
+        "claim": "Nowhere: request and response bodies are not logged",
+        "page": "logging",
+        "quote": "Request and response bodies are not logged or retained."
+      },
+      {
+        "claim": "To see a body, log what you need from the function with `console.log`",
+        "page": "logging",
+        "quote": "log the part you need from your function code with `console.log`"
+      }
+    ]
+  },
+  {
+    "id": "root-env-file",
+    "kind": "troubleshoot",
+    "question": "I put MY_API_KEY in the .env file at the root of my Supabase project, but Deno.env.get('MY_API_KEY') is undefined in my edge function locally. What's wrong?",
+    "facts": [
+      {
+        "claim": "Edge functions read `supabase/functions/.env` locally, not the root `.env`",
+        "page": "secrets",
+        "quote": "`supabase/functions/.env` is the one your Edge Functions read, loaded when the stack starts."
+      },
+      {
+        "claim": "Restart the stack, or pass the file with `supabase functions serve --env-file`, so the value is loaded",
+        "page": "secrets",
+        "quote": "Restart the stack, or serve the function with the file passed explicitly"
+      }
+    ]
+  },
+  {
+    "id": "named-secret-key",
+    "kind": "troubleshoot",
+    "question": "My edge function uses withSupabase({ auth: 'secret' }). Calls with my project's secret key named \"automations\" are rejected, but the default key works. How do I accept the automations key?",
+    "facts": [
+      {
+        "claim": "`auth: 'secret'` accepts only the key named `default`",
+        "page": "auth",
+        "quote": "`auth: 'secret'` accepts only the key named `default`."
+      },
+      {
+        "claim": "Use `auth: 'secret:automations'` (or `'secret:*'` for any secret key)",
+        "page": "auth",
+        "quote": "`auth: 'secret:automations'` accepts only the secret key named `automations`"
+      }
+    ]
+  },
+  {
+    "id": "tmp-file-gone",
+    "kind": "troubleshoot",
+    "question": "My edge function saves an upload to /tmp, but when a later request tries to read it the file is gone. Why, and what should I use instead?",
+    "facts": [
+      {
+        "claim": "/tmp is ephemeral: files can only be read within the same invocation",
+        "page": "ephemeral-storage",
+        "quote": "the files you write during an invocation can only be read within the same invocation"
+      },
+      {
+        "claim": "Use persistent storage, such as an S3-compatible or Supabase Storage bucket",
+        "page": "ephemeral-storage",
+        "quote": "Persistent - backed by S3 protocol, can read/write from any S3 compatible bucket, including Supabase Storage"
+      }
+    ]
+  },
+  {
+    "id": "sync-file-api",
+    "kind": "troubleshoot",
+    "question": "Deno.readTextFileSync works at the top of my edge function file but throws PermissionDenied inside the request handler. Why?",
+    "facts": [
+      {
+        "claim": "Synchronous file APIs are only available during initial script evaluation, not in callbacks such as request handlers",
+        "page": "ephemeral-storage",
+        "quote": "the sync APIs are available only during initial script evaluation"
+      }
+    ]
+  },
+  {
+    "id": "routes-not-matching",
+    "kind": "troubleshoot",
+    "question": "I'm using Hono in an edge function called `shop`. My route app.get('/products') never matches. What am I missing?",
+    "facts": [
+      {
+        "claim": "Paths must be prefixed with the function name, so the route should be `/shop/products` (or use a base path of `/shop`)",
+        "page": "routing",
+        "quote": "paths should always be prefixed with the function name"
+      }
+    ]
+  },
+  {
+    "id": "npmrc-ignored",
+    "kind": "troubleshoot",
+    "question": "I added an .npmrc to my edge function's folder to install a private npm package, but it seems to be ignored. What else does the folder need?",
+    "facts": [
+      {
+        "claim": "The folder must also contain a `deno.json` or `package.json` (it can be empty), otherwise `.npmrc` is ignored",
+        "page": "dependencies",
+        "quote": "Your function's directory must also contain a `deno.json` or `package.json` file."
+      }
+    ]
+  },
+  {
+    "id": "stripe-subtlecrypto",
+    "kind": "troubleshoot",
+    "question": "In my Supabase edge function, Stripe's constructEvent throws \"SubtleCryptoProvider cannot be used in a synchronous context\". How do I fix it?",
+    "facts": [
+      {
+        "claim": "Use the asynchronous `constructEventAsync` instead",
+        "page": "auth",
+        "quote": "await stripe.webhooks.constructEventAsync("
+      },
+      {
+        "claim": "Pass a crypto provider made with `Stripe.createSubtleCryptoProvider()`",
+        "page": "auth",
+        "quote": "const cryptoProvider = Stripe.createSubtleCryptoProvider()"
+      }
+    ]
+  },
+  {
+    "id": "websocket-auth",
+    "kind": "troubleshoot",
+    "question": "My browser client opens a WebSocket to my edge function and gets rejected by the JWT check. How should I authenticate it?",
+    "facts": [
+      {
+        "claim": "Browser WebSocket clients cannot send custom headers, so the normal header check cannot work and must be turned off (`--no-verify-jwt` or `verify_jwt = false`)",
+        "page": "websockets",
+        "quote": "WebSocket browser clients don't have the option to send custom headers."
+      },
+      {
+        "claim": "Pass the JWT in URL query params or a custom protocol, and verify it inside the function",
+        "page": "websockets",
+        "quote": "you can pass the JWT in URL query params or via a custom protocol"
+      }
+    ]
+  },
+  {
+    "id": "cron-401",
+    "kind": "multi_page",
+    "question": "I schedule an edge function with pg_cron and pg_net and send my secret key, but every call returns 401. The function uses withSupabase. How should this be set up?",
+    "facts": [
+      {
+        "claim": "Send the secret key on the `apikey` header, not as a bearer token",
+        "page": "auth",
+        "quote": "make calls with a secret key on the `apikey` header rather than a user JWT",
+        "also_on": {
+          "schedule-functions": "The function receives the secret key on the `apikey` header."
+        }
+      },
+      {
+        "claim": "Set `verify_jwt = false` for the function",
+        "page": "schedule-functions",
+        "quote": "To accept it, disable `verify_jwt` and use `auth: 'secret'`.",
+        "also_on": {
+          "auth": "verify_jwt = false"
+        }
+      },
+      {
+        "claim": "Use `auth: 'secret'` in `withSupabase`",
+        "page": "schedule-functions",
+        "quote": "To accept it, disable `verify_jwt` and use `auth: 'secret'`.",
+        "also_on": {
+          "auth": "In the function, use `auth: 'secret'`."
+        }
+      }
+    ]
+  },
+  {
+    "id": "large-zip",
+    "kind": "multi_page",
+    "question": "Users upload 150MB zip files to my edge function on the Pro plan and it runs out of memory. What is the memory limit, and how can I process files this big?",
+    "facts": [
+      {
+        "claim": "The memory limit is 256MB",
+        "page": "limits",
+        "quote": "| Maximum memory | 256MB |",
+        "also_on": {
+          "compression": "Edge functions have a runtime memory limit of 256MB."
+        }
+      },
+      {
+        "claim": "Write the zip to ephemeral storage (/tmp) first instead of holding it in memory",
+        "page": "ephemeral-storage",
+        "quote": "You can write the zip file to ephemeral storage first, then use a background task to extract and upload files"
+      },
+      {
+        "claim": "Process it in a background task with `EdgeRuntime.waitUntil`",
+        "page": "ephemeral-storage",
+        "quote": "EdgeRuntime.waitUntil(processZipFile(uploadId, filepath))",
+        "also_on": {
+          "background-tasks": "You can use `EdgeRuntime.waitUntil(promise)` to explicitly mark background tasks."
+        }
+      }
+    ]
+  },
+  {
+    "id": "slow-job-504",
+    "kind": "multi_page",
+    "question": "My edge function does about 3 minutes of slow API calls before it responds, and clients get a 504. I'm on the Pro plan. Why does it happen, and how can I let the work finish?",
+    "facts": [
+      {
+        "claim": "A function that sends no response within 150s returns 504 (request idle timeout)",
+        "page": "limits",
+        "quote": "If an Edge Function doesn't send a response before the timeout, it returns 504 Gateway Timeout."
+      },
+      {
+        "claim": "Respond immediately and run the work in the background with `EdgeRuntime.waitUntil`",
+        "page": "background-tasks",
+        "quote": "You can use `EdgeRuntime.waitUntil(promise)` to explicitly mark background tasks."
+      },
+      {
+        "claim": "Background work is still capped by the wall clock limit, which is 400s on Pro",
+        "page": "limits",
+        "quote": "Free Plan: 150s, Pro Plan and above: 400s"
+      }
+    ]
+  },
+  {
+    "id": "html-as-text",
+    "kind": "multi_page",
+    "question": "My edge function returns an HTML page with content-type text/html, but the browser shows the raw source. Why, and is there any way to serve real HTML?",
+    "facts": [
+      {
+        "claim": "`GET` responses with `text/html` are rewritten to `text/plain`",
+        "page": "development-tips",
+        "quote": "`GET` requests that return `text/html` will be rewritten to `text/plain`",
+        "also_on": {
+          "limits": "Otherwise `GET` requests that return `text/html` will be rewritten to `text/plain`"
+        }
+      },
+      {
+        "claim": "Serving HTML is only supported with a custom domain",
+        "page": "limits",
+        "quote": "Serving of HTML content is only supported with [custom domains]"
+      }
+    ]
+  },
+  {
+    "id": "uptime-sla",
+    "kind": "not_covered",
+    "question": "What uptime percentage does the SLA guarantee for Supabase Edge Functions?",
+    "facts": [],
+    "absent_terms": [
+      "uptime",
+      "service level"
+    ]
+  },
+  {
+    "id": "static-ip",
+    "kind": "not_covered",
+    "question": "What static outbound IP addresses do Supabase Edge Functions use, so that I can add them to my firewall?",
+    "facts": [],
+    "absent_terms": [
+      "static ip",
+      "outbound ip",
+      "egress ip"
+    ]
+  },
+  {
+    "id": "python-runtime",
+    "kind": "not_covered",
+    "question": "How do I write a Supabase Edge Function in Python?",
+    "facts": [],
+    "absent_terms": [
+      "python"
+    ]
+  },
+  {
+    "id": "canary-release",
+    "kind": "not_covered",
+    "question": "How do I send 10% of traffic to a new version of my Supabase edge function before rolling it out to everyone?",
+    "facts": [],
+    "absent_terms": [
+      "canary",
+      "traffic split",
+      "gradual rollout"
+    ]
+  }
+]

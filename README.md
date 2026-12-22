@@ -2,7 +2,7 @@
 
 An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.
 
-> Status: week 1 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Evals land in week 2, the CI quality gate in week 3.
+> Status: week 2 of 3. `search_docs` works locally; all 10 retrieval checks pass (see [What didn't work](#what-didnt-work)). Week 2 evals: 98.6% of trials pass with the tool vs. 81.9% without (see [Results](#results) for caveats). The CI quality gate lands in week 3.
 
 ## What it does
 
@@ -57,12 +57,54 @@ claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v
 
 ```bash
 deno task test:unit     # chunker, offline
+deno task test:tasks    # eval answer key against the docs, offline
+deno task test:evals    # eval parser, citations and variance stats, offline
 deno task test:search   # retrieval checks against the local stack
+```
+
+## Evals
+
+`evals/tasks.json` holds 24 questions: 8 lookups, 8 troubleshooting, 4 that need more than one page, and 4 the docs do not cover. Each answer is a list of facts with exact quotes from the pinned docs verified by `test:tasks`.
+
+```bash
+deno task eval:retrieval                                # word-for-word search_docs baseline (no LLM)
+deno task eval:threshold                                # MIN_SIMILARITY sweep across covered, uncovered, and off-topic queries
+deno task eval:run --trials=3 --model=sonnet            # runs all 24 tasks without vs. with search_docs via `claude -p`
+deno task eval:grade                                    # grades the latest run in evals/results/ and prints accuracy, variance, tokens & cost
 ```
 
 ## Results
 
-Filled in week 2: task success with and without the tool, run-to-run variance, tokens and cost per task.
+**Retrieval baseline** (top 5, cutoff 0.8): 22 of 34 facts found; 10 of 20 answerable questions had every fact.
+
+**`MIN_SIMILARITY` sweep** (`deno task eval:threshold`):
+- Answerable top-1 similarity: `0.859..0.949`
+- In-domain uncovered top-1 similarity: `0.905..0.922` (overlaps covered questions, so abstention must come from the agent, not a cutoff)
+- Off-topic top-1 similarity: `0.745..0.755` (`0.78..0.85` rejects 4/4 off-topic queries with zero recall loss, confirming `0.80`)
+
+**Agent comparison** (2026-12-22): 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-haiku-5-5`. 144 runs, no errors, $2.32 excluding the judge.
+
+| Metric | Without tool | With `search_docs` | Delta |
+| --- | --- | --- | --- |
+| Overall pass rate | 81.9% (59/72) | 98.6% (71/72) | +16.7 pp |
+| Fact recall (answerable) | 87.3% | 99.0% | +11.8 pp |
+| Lookup pass rate | 83.3% | 100.0% | +16.7 pp |
+| Troubleshoot pass rate | 83.3% | 100.0% | +16.7 pp |
+| Multi-page pass rate | 75.0% | 91.7% | +16.7 pp |
+| Not-covered abstention | 83.3% | 100.0% | +16.7 pp |
+| Run-to-run std dev | 2.0% | 2.0% | 0.0 pp |
+| Tasks passing all 3 trials | 70.8% | 95.8% | +25.0 pp |
+| Avg tokens / task | 3,102 | 8,614 | +5,512 |
+| Avg cost / task | $0.0107 | $0.0215 | +$0.0108 |
+| Avg latency / task | 4.3s | 5.6s | +1.3s |
+
+How to read it:
+
+- **The reliable gain is three tasks.** `bundle-size`, `npmrc-ignored` and `large-zip` failed every trial without the tool and passed every trial with it. On `npmrc-ignored` the baseline was confidently wrong ("Nothing else is required"). On `large-zip` it gave workable advice that differs from the documented approach.
+- **The gap is probably nearer 11 points than 17.** Reading all 14 failures by hand, 4 of the 13 baseline ones look like judge noise: `static-ip` and `uptime-sla` did abstain, and `log-bodies` and `tmp-file-gone` failed on answers nearly identical to ones that passed. Counting those as passes gives a baseline of 87.5% (63/72). So the abstention gain is not evidence that the tool reduces hallucination.
+- **The one miss with the tool** was `html-as-text`, trial 3: the agent said its searches did not return the custom-domain exception.
+- **Cost doubles** and tokens go up 2.8x. Token counts include a small overhead from the Claude Code CLI itself.
+- With the tool, every answerable trial cited an expected docs page. The baseline was not asked to cite, so that is not a fair comparison.
 
 ## What didn't work
 

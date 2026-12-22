@@ -6,3 +6,4 @@ supabase/functions/.env
 supabase/.temp/
 supabase/.branches/
 docs-src/
+evals/results/

@@ -1,0 +1,117 @@
+# The paid agent benchmark: 24 tasks x 3 trials with Claude. Runs on demand, and on a pull request only
+# when it changes search or the scoring (see scripts/needs-benchmark.sh). Optional: without an ANTHROPIC_API_KEY
+# secret, pull requests get a warning to run `deno task eval:benchmark` locally, which uses your Claude login.
+# When it is not needed the job is skipped, which GitHub counts as passing, so it can be a required check.
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      compare:
+        description: Also run without the tool, to refresh the README comparison (costs more)
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+# A new push replaces the run in progress instead of paying for both.
+concurrency:
+  group: benchmark-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # turns on pipefail
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.scope.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          # Pull requests from forks get no secrets. Review those, then start the benchmark by hand.
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            needed=true
+          else
+            needed=$(git diff --name-only --no-renames "$BASE...$HEAD" | scripts/needs-benchmark.sh)
+            if [ "$needed" = true ] && { [ "$DRAFT" = true ] || [ "$FORK" = true ]; }; then
+              echo "::warning::This changes search or scoring, but drafts and forks are not benchmarked."
+              needed=false
+            elif [ "$needed" = true ] && [ "$HAS_KEY" != true ]; then
+              echo "::warning::This changes search or scoring, but there is no API key here. Run 'deno task eval:benchmark' locally before merging."
+              needed=false
+            fi
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
+  benchmark:
+    needs: scope
+    if: needs.scope.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RUN: evals/results/ci
+    steps:
+      - name: Check the API key is set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the ANTHROPIC_API_KEY repository secret to run the benchmark."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: deno task docs
+      - run: npm ci
+      # Pinned with the models below, so a score only moves when this repo changes.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.355
+      - run: scripts/ci-stack.sh
+      # Free and fast, so check it before paying for the rest.
+      - run: deno task eval:retrieval --min-facts=22 --min-complete=10
+      - name: Run the tasks
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODES: ${{ inputs.compare && 'without,with' || 'with' }}
+        run: deno task eval:run --modes="$MODES" --trials=3 --model=claude-sonnet-5-6 --concurrency=4 --out="$RUN.json"
+      - name: Grade the answers
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          deno task eval:grade "$RUN.json" --judge-model=claude-sonnet-5-6 --concurrency=4 --out="$RUN.graded.json" | tee grade.log
+          sed -n '/^| Metric/,$p' grade.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Gate
+        run: deno task eval:gate "$RUN.graded.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-results
+          path: evals/results/
+          if-no-files-found: ignore
+          retention-days: 30

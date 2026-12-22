@@ -3,7 +3,16 @@
   "tasks": {
     "docs": "scripts/fetch-docs.sh",
     "ingest": "deno run --allow-read --allow-net --allow-env --env-file=.env scripts/ingest.ts docs-src",
-    "test:unit": "deno test --allow-read tests/chunk.test.ts",
-    "test:search": "deno test --allow-net --allow-env tests/search.test.ts"
+    "test:unit": "deno test --allow-read tests/chunk.test.ts tests/auth.test.ts",
+    "test:tasks": "deno test --allow-read tests/tasks.test.ts",
+    "test:evals": "deno test --allow-read tests/evals.test.ts tests/gate.test.ts",
+    "test:search": "deno test --allow-net --allow-env tests/search.test.ts",
+    "test:records": "deno test --allow-net --allow-env --env-file=.env tests/records.test.ts",
+    "eval:retrieval": "deno run --allow-net --allow-env --allow-read evals/retrieval.ts",
+    "eval:threshold": "deno run --allow-net --allow-env --allow-read --env-file=.env evals/threshold.ts",
+    "eval:run": "deno run --allow-read --allow-write --allow-net --allow-env --allow-run=claude evals/run.ts",
+    "eval:grade": "deno run --allow-read --allow-write --allow-run=claude evals/grade.ts",
+    "eval:gate": "deno run --allow-read evals/gate.ts",
+    "eval:benchmark": "deno task eval:run --modes=with --trials=3 --model=claude-sonnet-5-6 --out=evals/results/benchmark.json && deno task eval:grade evals/results/benchmark.json --judge-model=claude-sonnet-5-6 --out=evals/results/benchmark.graded.json && deno task eval:gate evals/results/benchmark.graded.json"
   }
 }

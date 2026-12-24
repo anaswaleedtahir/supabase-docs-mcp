@@ -1,5 +1,5 @@
 {
-  "name": "mcp-proof-week1",
+  "name": "supabase-docs-mcp",
   "version": "1.0.0",
   "description": "An MCP server on Supabase Edge Functions that lets an AI agent search the Supabase Edge Functions docs with pgvector, plus evals that measure whether the tool actually helps.",
   "main": "index.js",
@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "supabase": "^3.7.0"

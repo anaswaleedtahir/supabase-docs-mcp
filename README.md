@@ -144,8 +144,9 @@ Setup: make `offline` and `stack` required checks on `main`. To run the benchmar
 ## What didn't work
 
 - **Embedding 8 chunks per request.** Long chunks take up to 0.5s of CPU each and an edge function worker gets about 2s, so workers were killed partway through ingest. Batches of 2 work.
-- **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8.
+- **A 0.75 similarity cutoff.** gte-small scores unrelated text around 0.75, so "What is the capital of Australia?" returned a passage. Raised to 0.8, which only stops off-topic questions: questions about Edge Functions that the docs do not cover (uptime SLA, Python) score around 0.9, the same as covered ones.
 - **Embedding only title and heading for chunks.** `"How do I set a secret for my deployed Edge Functions?"` ranked `secrets.mdx` 4th behind passages about *secret keys* because its title is `Environment variables`, while the page topic (`Set, read, and deploy Edge Function secrets.`) lived in the frontmatter `description` that the chunker dropped. Including frontmatter `description` in `embeddingText` moved `secrets.mdx` to #1.
+- **Moving that description to the end of each chunk.** On the 24 eval questions, word for word, it found 24 of 34 facts instead of 22. But agents reword questions. Replaying the 133 different searches agents sent in two benchmark runs, it found 192 of 252 facts and the description in front found 203. The benchmark went from 71 to 70 of 72, and both misses were `secret-redeploy`, where the passage with the answer had dropped out of the results. The description stays in front.
 - **A Haiku judge with a loose rubric.** It scored the baseline 81.9% instead of 87.5%: it failed two answers that did abstain, and two that were nearly identical to answers it passed. Reading every failure by hand caught it. Splitting abstention into "says it is unavailable" and "fabricates", spelling out what counts as conveying a fact, and judging with Sonnet fixed all four.
 
 ## Data

@@ -27,7 +27,7 @@ deno task test:unit     # chunker and token rules, offline
 deno task test:tasks    # eval answer key against the docs, offline
 deno task test:evals    # eval parser, variance stats and merge gate, offline
 deno task test:search   # retrieval checks against the local stack
-deno task test:records  # query_records and the demo data against the local stack (creates and deletes its own test users)
+deno task test:records  # query_records, the demo data and the rate limit against the local stack (cleans up after itself)
 ```
 
 [Evals](evals.md#method) lists the benchmark commands.

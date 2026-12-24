@@ -15,6 +15,16 @@ An [MCP](https://modelcontextprotocol.io) server that lets AI agents search the 
 
 The whole gain comes from 3 of the 24 questions, so treat its size as a rough estimate. [Full results and method](docs/evals.md).
 
+## Try it
+
+A public copy of `search_docs` is online. No account or setup is needed:
+
+```bash
+claude mcp add --transport http supabase-docs https://bsnlyezmihycaeuvrinh.supabase.co/functions/v1/mcp
+```
+
+Then ask Claude Code something like *"Which outgoing ports are blocked in Supabase Edge Functions?"* Any other MCP client that supports HTTP works with the same URL. It allows 60 searches an hour per caller. To try `query_records` too, [run it locally](#run-it-locally).
+
 ## Example
 
 One of those three questions, with answers shortened from the benchmark:
@@ -52,11 +62,12 @@ flowchart LR
 
 - **Search:** embeddings are created inside the Edge Functions, so there is no external embedding API or key. Re-running ingest only embeds chunks that changed.
 - **Access control:** `query_records` verifies the token, then queries Postgres as that user, so row level security decides which rows come back. The tool accepts no SQL and no user ID, and rejects service role keys.
+- **Public access:** the hosted copy limits searches per caller and per day. It stores a keyed hash of the caller's address, not the address itself.
 - **Quality checks:** every pull request runs the unit, search and access tests on a fresh Supabase stack, and fails if search finds fewer facts than it does today. These checks make no model calls, so they are free.
 
 **Built with** TypeScript, Deno, Supabase Edge Functions, PostgreSQL, pgvector, the MCP TypeScript SDK and GitHub Actions.
 
-## Quick start
+## Run it locally
 
 You need Docker, Node 20+ and [Deno](https://deno.com).
 
@@ -82,7 +93,7 @@ npx supabase start
 deno task ingest                        # embed the docs and load them into Postgres
 ```
 
-Connect Claude Code, then ask it something like *"Which ports are blocked in Supabase Edge Functions?"*:
+Connect Claude Code (if you added the public server above, run `claude mcp remove supabase-docs` first):
 
 ```bash
 claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v1/mcp
@@ -96,7 +107,7 @@ claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v
 deno task demo
 ```
 
-[docs/development.md](docs/development.md) covers `query_records` tokens, tests, CI and troubleshooting.
+[docs/development.md](docs/development.md) covers `query_records` tokens, tests, CI, hosting and troubleshooting.
 
 ## What I learned
 
@@ -108,7 +119,7 @@ More in [what didn't work](docs/evals.md#what-didnt-work).
 
 ## Limitations
 
-- It runs locally. There is no hosted version yet.
+- The public server is a demo with no uptime promise. Sign-ups are off, so `query_records` only works locally.
 - It covers only the Edge Functions guides, pinned to one commit.
 - The benchmark is small and uses one model, and it tests `search_docs` only. `query_records` is covered by access tests instead.
 - `query_records` reads sample data. Nothing copies real deploys from Supabase into the `deployments` table yet.

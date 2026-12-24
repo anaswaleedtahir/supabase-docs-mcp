@@ -1,10 +1,11 @@
 # Development
 
-Start with the [quick start](../README.md#quick-start). This page covers everything after it.
+Start with the [local setup](../README.md#run-it-locally). This page covers everything after it.
 
 - [Signing in for `query_records`](#signing-in-for-query_records)
 - [Tests](#tests)
 - [CI](#ci)
+- [Hosting](#hosting)
 - [Troubleshooting](#troubleshooting)
 
 ## Signing in for `query_records`
@@ -27,7 +28,7 @@ deno task test:unit     # chunker and token rules, offline
 deno task test:tasks    # eval answer key against the docs, offline
 deno task test:evals    # eval parser, variance stats and merge gate, offline
 deno task test:search   # retrieval checks against the local stack
-deno task test:records  # query_records and the demo data against the local stack (creates and deletes its own test users)
+deno task test:records  # query_records, the demo data and the rate limit against the local stack (cleans up after itself)
 ```
 
 [Evals](evals.md#method) lists the benchmark commands.
@@ -57,7 +58,32 @@ deno task eval:benchmark
 
 Make `offline` and `stack` required checks on `main`. To run the benchmark in CI as well, add an `ANTHROPIC_API_KEY` repository secret, set a monthly spend limit on that key, and make `benchmark` required too.
 
+## Hosting
+
+The public server runs on its own Supabase project, so its traffic cannot touch anything else. To host a copy, create an empty project, turn off **Allow new users to sign up** in its Auth settings, and run:
+
+```bash
+npx supabase login
+npx supabase link --project-ref <ref>
+npx supabase db push --remote                 # tables, access rules and rate limits
+echo "INGEST_TOKEN=$(openssl rand -hex 32)" > .env.hosted
+npx supabase secrets set --remote=<ref> --env-file .env.hosted
+npx supabase functions deploy embed mcp --remote=<ref> --use-api
+```
+
+Add `SUPABASE_URL` (`https://<ref>.supabase.co`), `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY` to `.env.hosted`, which git ignores. Then load the docs, which takes about 4 minutes:
+
+```bash
+deno run --allow-read --allow-net --allow-env --env-file=.env.hosted scripts/ingest.ts docs-src
+```
+
+- **Search limits** are 60 an hour per caller and 5,000 a day in total, set in `supabase/functions/mcp/ratelimit.ts`. They are off on a local stack.
+- **Check the result** with `MCP_URL=https://<ref>.supabase.co/functions/v1/mcp deno task eval:retrieval`. It uses 24 of your 60 searches. `eval:replay` sends 133, so it only works locally.
+- **Merging does not deploy.** After a change to a function, a migration or the docs, run the matching command again.
+
 ## Troubleshooting
+
+**`permission denied for table`** on a hosted project. Unlike a local stack, hosted projects may not give the API roles access to new tables. Grant it in the migration.
 
 **`BOOT_ERROR` on SELinux.** On Fedora and other SELinux systems, functions fail with `BOOT_ERROR` ("failed to determine entrypoint") until containers may read the functions folder:
 

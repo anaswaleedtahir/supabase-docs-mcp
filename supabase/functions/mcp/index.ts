@@ -11,6 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@^4.3.6'
 
 import { getAuthInfo } from './auth.ts'
+import { isHosted, searchRefusal } from './ratelimit.ts'
 import { queryRecords, recordsInput } from './records.ts'
 
 // gte-small scores even unrelated text around 0.75. In a check of 23 questions, the best match was
@@ -25,6 +26,11 @@ const publishableKey =
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
 // For search_docs and token checks. With only the publishable key, RLS allows reading doc_chunks and nothing else.
 const supabase = createClient(supabaseUrl, publishableKey)
+
+// Only for counting searches. The tools never read data with it, because it bypasses row level security.
+const secretKey =
+  JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')['default'] ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const counter = isHosted(supabaseUrl) ? createClient(supabaseUrl, secretKey) : null
 
 type Match = { title: string; heading: string | null; url: string; content: string; similarity: number }
 
@@ -46,6 +52,8 @@ const handler = createMcpHandler((ctx) => {
       annotations: { readOnlyHint: true },
     },
     async ({ query, limit }) => {
+      const refusal = counter && (await searchRefusal(counter, ctx.requestInfo?.headers, secretKey))
+      if (refusal) return { isError: true, content: [{ type: 'text', text: refusal }] }
       const embedding = (await session.run(query, { mean_pool: true, normalize: true })) as number[]
       const { data, error } = await supabase.rpc('match_doc_chunks', {
         query_embedding: embedding,

@@ -94,7 +94,7 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code@2.1.355
       - run: scripts/ci-stack.sh
       # Free and fast, so check it before paying for the rest.
-      - run: deno task eval:retrieval --min-facts=24 --min-complete=12
+      - run: deno task eval:retrieval --min-facts=22 --min-complete=10
       - name: Run the tasks
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

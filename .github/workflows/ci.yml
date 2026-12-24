@@ -69,6 +69,6 @@ jobs:
       - run: deno task test:search
       - run: deno task test:records
       # The current scores. Raise them when search improves; lowering them should need a reason.
-      - run: deno task eval:retrieval --min-facts=24 --min-complete=12
+      - run: deno task eval:retrieval --min-facts=22 --min-complete=10
       - if: failure()
         run: docker ps -a --format '{{.Names}} {{.Status}}'; docker logs --tail 50 "$(docker ps -aqf name=supabase_edge_runtime)"

@@ -125,9 +125,8 @@ export function chunkMdx(mdx: string, fallbackTitle: string): Chunk[] {
   return chunks
 }
 
-// The text that gets embedded: page title, heading and description give a short chunk its context.
-// The description goes last. In front, it outweighs the passage and hides facts that sit in one section.
+// The text that gets embedded: page title, description and heading give a short chunk its context.
 export function embeddingText(c: Chunk): string {
-  const text = `${c.title}${c.heading ? ` - ${c.heading}` : ''}\n\n${c.content}`
-  return c.description ? `${text}\n\n${c.description}` : text
+  const page = c.description ? `${c.title}: ${c.description}` : c.title
+  return `${page}${c.heading ? ` - ${c.heading}` : ''}\n\n${c.content}`
 }

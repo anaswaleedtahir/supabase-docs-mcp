@@ -80,6 +80,7 @@ deno task test:records  # query_records against the local stack (creates and del
 
 ```bash
 deno task eval:retrieval                                # word-for-word search_docs baseline (no LLM)
+deno task eval:replay                                   # the same check on searches agents really sent (no LLM)
 deno task eval:threshold                                # MIN_SIMILARITY sweep across covered, uncovered, and off-topic queries
 deno task eval:run --trials=3 --model=sonnet            # runs all 24 tasks without vs. with search_docs via `claude -p`
 deno task eval:grade                                    # grades the latest run in evals/results/ and prints accuracy, variance, tokens & cost
@@ -88,6 +89,8 @@ deno task eval:grade                                    # grades the latest run 
 ## Results
 
 **Retrieval baseline** (top 5, cutoff 0.8): 22 of 34 facts found; 10 of 20 answerable questions had every fact.
+
+**Replayed agent searches** (each at the limit the agent chose): 203 of 252 facts found. Agents reword the questions, so `evals/agent-searches.json` keeps the 133 different searches they sent in two benchmark runs, each checked against every fact its task needs. The list is fixed, so scores stay comparable. It leans towards the search that was live in those runs, so when this check and the benchmark disagree, trust the benchmark.
 
 **`MIN_SIMILARITY` sweep** (`deno task eval:threshold`):
 - Answerable top-1 similarity: `0.859..0.949`
@@ -125,7 +128,7 @@ How to read it:
 | Check | When | Cost | Blocks a merge when |
 | --- | --- | --- | --- |
 | `offline` | every pull request | free | types, unit tests or the eval answer key break |
-| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions |
+| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions, or the replayed agent searches find fewer than 203 of 252 facts |
 | `benchmark` | on demand, or when a pull request changes search or the scoring; needs an API key | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
 
 - **One miss does not block.** Model answers vary, so a task only counts as broken when it fails every trial. The real gaps in the results above all looked like that. Scored against those results, the gate passes the run with the tool and blocks the run without it.

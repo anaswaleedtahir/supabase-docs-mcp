@@ -33,7 +33,10 @@ One of those three questions, with answers shortened from the benchmark:
 | `search_docs` | Semantic search over the Edge Functions guides. Returns passages with their page URL, so the agent can cite them. | Public |
 | `query_records` | The user's own rows in a `deployments` table: what failed, when, and with which error code. Filters by status, function, error code and time. | Supabase Auth token |
 
-Both are read-only.
+Both are read-only, and they work together. With the [demo data](#try-both-tools), Claude Sonnet answered *"Why did my last Edge Function deploy fail, and how do I fix it?"* in two calls:
+
+1. `query_records` found the last failed deploy: `send-receipt`, with `BOOT_ERROR`.
+2. `search_docs` found what `BOOT_ERROR` means, its common causes and how to track it down.
 
 ## How it works
 
@@ -85,6 +88,14 @@ Connect Claude Code, then ask it something like *"Which ports are blocked in Sup
 claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v1/mcp
 ```
 
+### Try both tools
+
+`query_records` needs a signed-in user with some deploys. This command creates a demo user with sample data and prints the command that connects Claude Code as that user:
+
+```bash
+deno task demo
+```
+
 [docs/development.md](docs/development.md) covers `query_records` tokens, tests, CI and troubleshooting.
 
 ## What I learned
@@ -100,7 +111,7 @@ More in [what didn't work](docs/evals.md#what-didnt-work).
 - It runs locally. There is no hosted version yet.
 - It covers only the Edge Functions guides, pinned to one commit.
 - The benchmark is small and uses one model, and it tests `search_docs` only. `query_records` is covered by access tests instead.
-- Nothing fills the `deployments` table yet, so `query_records` returns no rows until you add some. The access tests create their own.
+- `query_records` reads sample data. Nothing copies real deploys from Supabase into the `deployments` table yet.
 - `query_records` needs a token pasted into the client config. OAuth sign-in is not implemented.
 
 ## Project layout
@@ -109,7 +120,7 @@ More in [what didn't work](docs/evals.md#what-didnt-work).
 supabase/functions/mcp/     the MCP server: tools, token check, records query
 supabase/functions/embed/   embeds text during ingest
 supabase/migrations/        tables, vector index and row level security
-scripts/                    docs download, chunking, ingest and CI setup
+scripts/                    docs download, chunking, ingest, demo data and CI setup
 evals/                      benchmark questions, runner, judge and merge gate
 tests/                      unit, search and access tests
 ```

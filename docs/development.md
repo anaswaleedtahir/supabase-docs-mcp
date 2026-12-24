@@ -9,7 +9,9 @@ Start with the [quick start](../README.md#quick-start). This page covers everyth
 
 ## Signing in for `query_records`
 
-`query_records` only works for a signed-in user. Send a Supabase Auth access token as a Bearer token:
+The quickest way is `deno task demo`: it creates a demo user with sample deploys and prints a ready-made connect command. The token lasts an hour; run it again for a new one. It only runs against a local stack.
+
+To connect as another user, send their Supabase Auth access token as a Bearer token:
 
 ```bash
 claude mcp add --transport http supabase-docs http://127.0.0.1:54321/functions/v1/mcp \
@@ -25,7 +27,7 @@ deno task test:unit     # chunker and token rules, offline
 deno task test:tasks    # eval answer key against the docs, offline
 deno task test:evals    # eval parser, variance stats and merge gate, offline
 deno task test:search   # retrieval checks against the local stack
-deno task test:records  # query_records against the local stack (creates and deletes two test users)
+deno task test:records  # query_records and the demo data against the local stack (creates and deletes its own test users)
 ```
 
 [Evals](evals.md#method) lists the benchmark commands.

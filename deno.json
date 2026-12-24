@@ -9,6 +9,7 @@
     "test:search": "deno test --allow-net --allow-env tests/search.test.ts",
     "test:records": "deno test --allow-net --allow-env --env-file=.env tests/records.test.ts",
     "eval:retrieval": "deno run --allow-net --allow-env --allow-read evals/retrieval.ts",
+    "eval:replay": "deno run --allow-net --allow-env --allow-read evals/retrieval.ts --agent-searches",
     "eval:threshold": "deno run --allow-net --allow-env --allow-read --env-file=.env evals/threshold.ts",
     "eval:run": "deno run --allow-read --allow-write --allow-net --allow-env --allow-run=claude evals/run.ts",
     "eval:grade": "deno run --allow-read --allow-write --allow-run=claude evals/grade.ts",

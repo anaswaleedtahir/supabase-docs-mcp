@@ -26,6 +26,17 @@ Deno.test('task ids are unique and every kind is present', () => {
   assertEquals(new Set(tasks.map((t) => t.kind)).size, 4)
 })
 
+Deno.test('every agent search belongs to an answerable task and is a valid tool call', async () => {
+  const searches: { task: string; query: string; limit: number }[] = JSON.parse(await Deno.readTextFile('evals/agent-searches.json'))
+  const answerable = new Set(tasks.filter((t) => t.facts.length > 0).map((t) => t.id))
+  assertEquals(new Set(searches.map((s) => `${s.task} ${s.query}`)).size, searches.length)
+  for (const s of searches) {
+    assert(answerable.has(s.task), `unknown or not_covered task: ${s.task}`)
+    assert(s.query.length >= 3 && s.query.length <= 500, `query length: ${s.query}`)
+    assert(Number.isInteger(s.limit) && s.limit >= 1 && s.limit <= 10, `limit ${s.limit}: ${s.query}`)
+  }
+})
+
 for (const task of tasks) {
   Deno.test(`answer key for ${task.id} matches the docs`, () => {
     assertEquals(task.facts.length === 0, task.kind === 'not_covered')

@@ -13,7 +13,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets AI agents search the 
 | Said so when the docs have no answer | 100% | 100% |
 | Average cost per question | **$0.011** | $0.022 |
 
-The whole gain comes from 3 of the 24 questions, so treat its size as a rough estimate. [Full results and method](docs/evals.md).
+The whole gain comes from 3 of the 24 questions, so treat its size as a rough estimate. It was measured before search also matched keywords, and has not been rerun since. [Full results and method](docs/evals.md).
 
 ## Try it
 

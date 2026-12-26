@@ -22,7 +22,7 @@ create table public.doc_chunks (
 create index doc_chunks_embedding_idx on public.doc_chunks
   using hnsw (embedding extensions.vector_cosine_ops);
 
--- Keyword index for hybrid search.
+-- Keyword index. Unused for now: hybrid_search_doc_chunks reads every chunk, which is fast enough at this size.
 create index doc_chunks_fts_idx on public.doc_chunks using gin (fts);
 
 -- The docs are public: anyone may read, only the secret key (which bypasses RLS) may write.

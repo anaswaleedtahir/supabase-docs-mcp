@@ -1,0 +1,22 @@
+# Searches the public server once a day. A failed run means it is down, paused or returning the wrong passages.
+# The search also counts as activity: Supabase pauses free projects after about a week without any.
+# GitHub turns scheduled workflows off after 60 days without a commit.
+name: Public server
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-hosted.sh

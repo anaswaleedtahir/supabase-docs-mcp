@@ -26,19 +26,18 @@ Start from the lightest model that can do the task reliably.
 - Well-defined implementation goes to Sonnet.
 - Anything that needs real judgment stays with Opus.
 
-### Claude Pro usage
+### Limits
 
-- Opus, Sonnet and Haiku share one Claude Pro 5-hour limit. Luna (Codex) and Hydrogen (Antigravity) are on separate subscriptions.
-- For bulk or parallel work (many files, many tests, long reading), prefer Luna and Hydrogen so the Claude limit stays free for Opus.
+- For bulk or parallel work (many files, many tests, long reading), prefer Luna and Hydrogen.
 - Never run more than 2 Claude children (Sonnet or Haiku, including subagents) at the same time.
-- If a Claude child hits the usage limit, re-delegate its task to Luna (code) or Hydrogen (reading), and tell the user in your reply.
-- If Opus itself is near the limit, finish the current step, write a short handoff note in the thread and stop.
+- If a Claude child hits a usage limit, re-delegate its task to Luna (code) or Hydrogen (reading), and tell the user in your reply.
+- If Opus itself is near a limit, finish the current step, write a short handoff note in the thread and stop.
 
 ### Delegation rules
 
 - A child gets only the task text, with no history from this thread. Every task must stand alone: goal, exact files, constraints, how to verify, and what to return.
 - Use `isolation: "worktree"` for any child that edits code. It needs a git repository with at least one commit, and uncommitted changes are not copied into the worktree. If worktrees are unavailable, make the edit yourself.
-- Run independent children in parallel, within the Claude limit above, and keep each one small.
+- Run independent children in parallel, within the limit above, and keep each one small.
 - Never put secrets or `.env` contents in a task.
 
 ### Review rules

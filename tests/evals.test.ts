@@ -1,4 +1,4 @@
-// Offline unit tests for the Week 2 eval helpers (stream-json parsing, citations, variance & summaries).
+// Offline unit tests for the eval helpers (stream-json parsing, citations, variance & summaries).
 // Run: deno task test:evals
 import { assert, assertEquals } from 'jsr:@std/assert@1'
 import {

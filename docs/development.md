@@ -79,6 +79,7 @@ deno run --allow-read --allow-net --allow-env --env-file=.env.hosted scripts/ing
 
 - **Search limits** are 60 an hour per caller and 5,000 a day in total, set in `supabase/functions/mcp/ratelimit.ts`. They are off on a local stack.
 - **Check the result** with `MCP_URL=https://<ref>.supabase.co/functions/v1/mcp deno task eval:retrieval`. It uses 24 of your 60 searches. `eval:replay` sends 133, so it only works locally.
+- **A daily check** (`.github/workflows/hosted.yml`) runs one search on the public server and fails if the right passage does not come back. Run it yourself with `scripts/check-hosted.sh`, for example to wake the server before a demo.
 - **Merging does not deploy.** After a change to a function, a migration or the docs, run the matching command again.
 
 ## Troubleshooting

@@ -1,4 +1,4 @@
--- Week 2: per-user records for the query_records tool.
+-- Per-user records for the query_records tool.
 -- Each row is one deploy of an Edge Function, owned by one user. Row level security is the
 -- boundary: the tool queries with the caller's own token, so Postgres decides what they can see.
 

@@ -1,4 +1,4 @@
--- Week 1: docs table for the search_docs tool.
+-- Docs table for the search_docs tool.
 -- gte-small (built into Supabase Edge Functions) returns 384-dimension vectors.
 
 create extension if not exists vector with schema extensions;
@@ -22,7 +22,7 @@ create table public.doc_chunks (
 create index doc_chunks_embedding_idx on public.doc_chunks
   using hnsw (embedding extensions.vector_cosine_ops);
 
--- Keyword index, kept for the week 3 ranking experiment (hybrid search).
+-- Keyword index for hybrid search.
 create index doc_chunks_fts_idx on public.doc_chunks using gin (fts);
 
 -- The docs are public: anyone may read, only the secret key (which bypasses RLS) may write.

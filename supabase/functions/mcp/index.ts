@@ -16,7 +16,7 @@ import { queryRecords, recordsInput } from './records.ts'
 
 // gte-small scores even unrelated text around 0.75. In a check of 23 questions, the best match was
 // 0.85 or higher for docs questions and 0.77 or lower for unrelated ones; web topics the docs do not
-// cover (React hooks: 0.85) still get through. Tune this further with the week 2 evals.
+// cover (React hooks: 0.85) still get through. Check changes with `deno task eval:threshold`.
 const MIN_SIMILARITY = 0.8
 
 const session = new Supabase.ai.Session('gte-small')

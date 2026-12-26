@@ -1,4 +1,4 @@
-// Shared types, stream-json parsing, citation checks, and metrics aggregation for Week 2 evals.
+// Shared types, stream-json parsing, citation checks, and metrics aggregation for the evals.
 
 export interface Fact {
   claim: string
@@ -439,7 +439,7 @@ export const GATE_MIN_PASS_RATE = 0.9
 
 /**
  * Merge gate for the with-tool trials. A single miss is normal model noise, so a task only counts as
- * broken when it fails every trial, which is how the real gaps in the week 2 run looked. The pass-rate
+ * broken when it fails every trial, which is how the real gaps in the benchmark looked. The pass-rate
  * floor catches many tasks getting a little worse at once.
  */
 export function evaluateGate(grades: TrialGrade[], taskIds: string[]): GateResult {

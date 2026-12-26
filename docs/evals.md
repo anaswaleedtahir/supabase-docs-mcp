@@ -27,7 +27,7 @@ The verdicts match a hand reading of 30 trials (which also informed the rubric),
 
 ## Agent benchmark
 
-Run on 2026-12-22: 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-sonnet-5-6`. 144 runs, no errors, $2.32 excluding the judge.
+Measured before search became hybrid, and not rerun since. Run on 2026-12-22: 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effort, graded by `claude-sonnet-5-6`. 144 runs, no errors, $2.32 excluding the judge.
 
 | Metric | Without tool | With `search_docs` | Delta |
 | --- | --- | --- | --- |
@@ -55,9 +55,28 @@ Run on 2026-12-22: 24 tasks x 3 trials per mode, `claude-sonnet-5-6` at low effo
 
 These checks call `search_docs` directly, with no model involved.
 
-**Retrieval baseline** (top 5, cutoff 0.8): 22 of 34 facts found; 10 of 20 answerable questions had every fact.
+**Retrieval baseline** (top 5, cutoff 0.8): 24 of 34 facts found; 12 of 20 answerable questions had every fact.
 
-**Replayed agent searches** (each at the limit the agent chose): 203 of 252 facts found. Agents reword the questions, so `evals/agent-searches.json` keeps the 133 different searches they sent in two benchmark runs, each checked against every fact its task needs. The list is fixed, so scores stay comparable. It leans towards the search that was live in those runs, so when this check and the benchmark disagree, trust the benchmark.
+**Replayed agent searches** (each at the limit the agent chose): 213 of 252 facts found. Agents reword the questions, so `evals/agent-searches.json` keeps the 133 different searches they sent in two benchmark runs, each checked against every fact its task needs. The list is fixed, so scores stay comparable. It leans towards the search that was live in those runs, so when this check and the benchmark disagree, trust the benchmark.
+
+### Hybrid search
+
+`search_docs` ranks the chunks twice, by vector similarity and by the words they share with the query, and combines the two rankings with Reciprocal Rank Fusion (k = 60). Every result still has to pass the 0.8 similarity cutoff, so off-topic questions return nothing.
+
+The rule was set before measuring: ship only if the replayed searches find more than 203 facts and the questions do not get worse. These four versions were tried:
+
+| Search | Facts, 24 questions | Complete questions | Facts, replayed searches |
+| --- | --- | --- | --- |
+| Vectors only (before) | 22/34 | 10/20 | 203/252 |
+| Top 30 of each ranking, keywords by `ts_rank` | 23/34 | 11/20 | 209/252 |
+| Top 30 of each ranking, keywords by rarity | 24/34 | 12/20 | 213/252 |
+| **All chunks above the cutoff, keywords by rarity** | **24/34** | **12/20** | **213/252** |
+| The same, with long chunks marked down | 24/34 | 12/20 | 212/252 |
+
+- **Rare words have to count for more.** `ts_rank` treats every word alike, so "edge" and "function" weigh as much as "SMTP".
+- **The simplest of the two best versions won.** It reads every chunk, which takes about 15 ms for 433 of them.
+- **It is not better everywhere.** The question about a secret called `SUPABASE_STRIPE_KEY` lost its fact.
+- **Two new queries, run once after choosing:** "which outgoing ports are blocked" found its passage first. "my edge function .npmrc is ignored, what else does the folder need" still missed: the right passage is 93rd by similarity, and one rare word does not make up for that.
 
 ### Similarity cutoff
 

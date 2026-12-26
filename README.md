@@ -53,14 +53,14 @@ Both are read-only, and they work together. With the [demo data](#try-both-tools
 ```mermaid
 flowchart LR
   client["MCP client<br/>(Claude Code, Cursor)"] -->|HTTP| mcp["Edge Function: mcp"]
-  mcp -->|"search_docs<br/>gte-small embedding"| chunks[("doc_chunks<br/>pgvector, HNSW")]
+  mcp -->|"search_docs<br/>gte-small embedding + keywords"| chunks[("doc_chunks<br/>pgvector, full-text")]
   mcp -->|"query_records<br/>as the signed-in user"| deployments[("deployments<br/>row level security")]
   docs["Docs (MDX)"] --> ingest["ingest.ts<br/>split by heading"]
   ingest -->|HTTP| embed["Edge Function: embed<br/>gte-small"]
   ingest -->|"upsert changed chunks"| chunks
 ```
 
-- **Search:** embeddings are created inside the Edge Functions, so there is no external embedding API or key. Re-running ingest only embeds chunks that changed.
+- **Search:** results are ranked by meaning and by shared words, with rare words counting for more, and the two rankings are combined. Embeddings are created inside the Edge Functions, so there is no external embedding API or key. Re-running ingest only embeds chunks that changed.
 - **Access control:** `query_records` verifies the token, then queries Postgres as that user, so row level security decides which rows come back. The tool accepts no SQL and no user ID, and rejects service role keys.
 - **Public access:** the hosted copy limits searches per caller and per day. It stores a keyed hash of the caller's address, not the address itself.
 - **Quality checks:** every pull request runs the unit, search and access tests on a fresh Supabase stack, and fails if search finds fewer facts than it does today. These checks make no model calls, so they are free.

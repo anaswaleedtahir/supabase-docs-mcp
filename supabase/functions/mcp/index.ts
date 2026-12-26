@@ -1,5 +1,5 @@
 // MCP server with two tools.
-// - search_docs: public semantic search over the doc_chunks table. Needs no token.
+// - search_docs: public hybrid (vector and keyword) search over the doc_chunks table. Needs no token.
 // - query_records: the signed-in user's own deploy history from the deployments table.
 // Based on Supabase's "Deploy MCP servers" guide. verify_jwt is off for this function, so
 // query_records checks the Supabase Auth token itself (auth.ts) and then queries as that user,
@@ -55,7 +55,9 @@ const handler = createMcpHandler((ctx) => {
       const refusal = counter && (await searchRefusal(counter, ctx.requestInfo?.headers, secretKey))
       if (refusal) return { isError: true, content: [{ type: 'text', text: refusal }] }
       const embedding = (await session.run(query, { mean_pool: true, normalize: true })) as number[]
-      const { data, error } = await supabase.rpc('match_doc_chunks', {
+      const { data, error } = await supabase.rpc('hybrid_search_doc_chunks', {
+        // Postgres rejects text with NUL characters or unpaired surrogates.
+        query_text: query.replace(/[\0\p{Surrogate}]/gu, ' '),
         query_embedding: embedding,
         match_count: limit,
         min_similarity: MIN_SIMILARITY,

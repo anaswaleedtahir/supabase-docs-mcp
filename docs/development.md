@@ -38,7 +38,7 @@ deno task test:records  # query_records, the demo data and the rate limit agains
 | Check | When | Cost | Fails when |
 | --- | --- | --- | --- |
 | `offline` | every pull request | free | types, unit tests or the eval answer key break |
-| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 22 of 34 facts or 10 of 20 complete questions, or the replayed agent searches find fewer than 203 of 252 facts |
+| `stack` | every pull request | free | search tests or the `query_records` access rules fail, or retrieval finds fewer than 24 of 34 facts or 12 of 20 complete questions, or the replayed agent searches find fewer than 213 of 252 facts |
 | `benchmark` | on demand, or when a pull request changes search or the scoring; needs an API key | about $2.30 | a task fails all 3 trials, or fewer than 90% of trials pass |
 
 - **One miss does not fail the gate.** Model answers vary, so a task only counts as broken when it fails every trial. The real gaps in the [benchmark results](evals.md#agent-benchmark) all looked like that. Scored against those results, the gate passes the run with the tool and fails the run without it.

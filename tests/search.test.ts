@@ -41,6 +41,18 @@ for (const [question, page] of cases) {
   })
 }
 
+// Vector search alone misses both of these passages in the top 5.
+const missedByVectors: [string, string][] = [
+  ['Deno.readTextFileSync works at the top of my edge function file but throws PermissionDenied inside the request handler. Why?', 'only during initial script evaluation'],
+  ['I want my edge function to talk to my mail server over SMTP directly. Are any ports blocked?', 'ports `25` and `587` are not allowed'],
+]
+
+for (const [question, passage] of missedByVectors) {
+  Deno.test(`finds the passage that answers "${question}"`, async () => {
+    assertStringIncludes(await search(question, 5), passage)
+  })
+}
+
 Deno.test('every result carries a docs URL to cite', async () => {
   const text = await search('deploy a function', 5)
   const results = text.split('\n\n---\n\n')
